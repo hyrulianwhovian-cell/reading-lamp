@@ -18,6 +18,7 @@ Your book stands on a shelf under a stained-glass lamp, with its whole cover sho
 - **[Settings](docs/settings.md):** what every setting does
 - **[Designs](docs/designs.md):** pictures of every wallpaper, lamp, cat and the rest
 - **[Decorate](docs/decorate.md):** choose the room for one book
+- **[Testing and battery use](docs/testing.md):** what it has been tested on, and what it costs in power
 
 ## Something wrong, or an idea?
 
