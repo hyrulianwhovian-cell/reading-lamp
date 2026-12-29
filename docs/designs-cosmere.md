@@ -15,3 +15,5 @@ Unofficial fan art, inspired by Brandon Sanderson's books. With **Match the auth
 ## Animals, treats and bookmarks
 
 ![Cat: a Steel Inquisitor (Mistborn); in a mistcloak (Mistborn). Mouse: a spren (Stormlight). Mouse's treat: an infused sphere (Stormlight); a vial of metals (Mistborn); a vial with a bead of atium (Mistborn). Bookmark: Nightblood (Warbreaker); Oathbringer (Stormlight); Syl as a spear (Stormlight). Moth: a windspren (Stormlight); a Coinshot's coin (Mistborn)](designs/cosmere-rest.webp)
+
+Nightblood changes as you get further through the book: see [bookmarks that change](designs.md#bookmarks-that-change).

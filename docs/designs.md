@@ -32,6 +32,12 @@ The colors come from each book's cover, so yours will look different. These are 
 
 ![Bookmarks: Satin ribbon; Card with a tassel; Metal moon; Stitched leather; Feather; Pressed flower; Old key; Railway ticket; Autumn leaf; Twisted cord; Paper fox; Sword; Strip of film; Pencil; Paintbrush; Treble clef; Ace of hearts; Lighthouse; Candle; Cat's tail; Toadstool; Fern; Arrow; Headphones](designs/bookmarks.webp)
 
+### Bookmarks that change
+
+These change as you get further through the book. The first eight are for any book; the last three are from the themed packs.
+
+![Bookmarks that change, each at the start, a third in, two thirds in and the end. The candle burns down and goes out; the pencil wears down; the autumn leaf turns from green to gold to red; the metal moon fills; the railway ticket gets more punch holes; the strip of film winds on; the toadstool grows; the fern uncurls; Nightblood gives off more smoke; the tentacle reaches further out; the dynamite's fuse burns down](designs/bookmarks-changing.webp)
+
 ## Page edges
 
 ![Page edges: Plain; Gilt; Sprayed; Sprinkled; Marbled; Rough cut; Faded; Painted view; Tooled gilt; Night sky; Striped; Combed marble](designs/page-edges.webp)
