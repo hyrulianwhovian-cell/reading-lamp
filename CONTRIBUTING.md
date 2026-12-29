@@ -1,4 +1,19 @@
-# How changes are made
+# Contributing
+
+You're welcome to fork Reading Lamp, change it for yourself, or send a change back. For anything big, such as new artwork or a new feature, please [open an issue](https://github.com/hyrulianwhovian-cell/reading-lamp/issues/new/choose) first, so nobody's work is wasted.
+
+## Sending a change
+
+1. Fork the repo. Untick **Copy the `main` branch only**, so you get `develop` too.
+2. Make a branch from `develop`, such as `feature/new-teapot`.
+3. Make your change in `Audiobook Skin Source`.
+4. Build the skin with `python build.py --package`, and try it in Plexamp.
+5. Run `node checks/run.mjs`. It needs one download first: see [checks/README.md](checks/README.md).
+6. Open a pull request to `develop`. Say what changed, and add a picture if it's something you can see.
+
+Every change is reviewed before it's merged. Only send art that you made or have permission to share. The skin is under [CC BY-NC 4.0](LICENSE.md), and your change will be too.
+
+## Branches
 
 This project follows gitflow.
 
@@ -10,7 +25,7 @@ This project follows gitflow.
 | `release/…` | Last checks before a release; merged into `main` and `develop` |
 | `hotfix/…` | An urgent fix, from `main`; merged into `main` and `develop` |
 
-Pull requests go to `develop`. Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a listener would notice.
+Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a listener would notice.
 
 ## Rules that protect people's rooms and settings
 
