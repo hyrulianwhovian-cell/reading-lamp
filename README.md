@@ -16,7 +16,7 @@ Your book stands on a shelf under a stained-glass lamp, with its whole cover sho
 ## Guide
 
 - **[Settings](docs/settings.md):** what every setting does
-- **[Designs](docs/designs.md):** every wallpaper, lamp, cat and the rest, by name
+- **[Designs](docs/designs.md):** pictures of every wallpaper, lamp, cat and the rest
 - **[Decorate](docs/decorate.md):** choose the room for one book
 
 ## Something wrong, or an idea?
