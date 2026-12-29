@@ -1,8 +1,8 @@
 # Reading Lamp
 
-A cosy reading-room themed player for audiobooks! Supports any sized book cover, not just square, and features a huge amount of variety (millions upon millions of possible rooms) and complete customization, along with many other features! 
+A cozy reading-room themed player for audiobooks! Supports any sized book cover, not just square, and features a huge amount of variety (millions upon millions of possible rooms) and complete customization, along with many other features! 
 
-- **Every book gets its own room.** The cover sets the colours, and the title picks from 24 wallpapers, 24 lamps, 24 bookmarks, 8 shelves and more.
+- **Every book gets its own room.** The cover sets the colors, and the title picks from 24 wallpapers, 24 lamps, 24 bookmarks, 8 shelves and more.
 - **Or decorate it yourself.** Pick the wallpaper, lamp, cat and the rest for up to 100 books, and they stay that way.
 - **A cat naps on the book.** Pause, and a mouse comes out with a snack. A moth circles the lamp.
 - **Some authors get their own designs.** Try Arthur Conan Doyle, Brandon Sanderson, Matt Dinniman, Edgar Allan Poe or 15 others.
@@ -20,7 +20,7 @@ By Hyrulianwhovian & Claude
 
 ## One-line summary
 
-A cosy audiobook player: your book on a shelf under a stained-glass lamp, in a different room for every title.
+A cozy audiobook player: your book on a shelf under a stained-glass lamp, in a different room for every title.
 
 ## Notes for the first version
 
@@ -28,14 +28,14 @@ First release, with three themed packs: the Cosmere, Classics and Dungeon Crawle
 
 ## Tags
 
-audiobooks, books, cosy, cat, lamp, library, reading, fantasy, animated, customizable
+audiobooks, books, cozy, cat, lamp, library, reading, fantasy, animated, customizable
 
-## Licence
+## License
 
 CC BY-NC 4.0 (no commercial use). The site picks CC BY 4.0 unless you change it, and that allows commercial use, which doesn't suit the fan art.
 
 # Actually used on website
 
-A cosy reading-room themed player for audiobooks! Supports any sized book cover, not just square, and features a huge amount of variety (millions upon millions of possible rooms) and complete customization, along with many other features! 
+A cozy reading-room themed player for audiobooks! Supports any sized book cover, not just square, and features a huge amount of variety (millions upon millions of possible rooms) and complete customization, along with many other features! 
 
 Each book gets a unique room comprised of a stained glass lamp, a shelf, wallpaper, cat, mouse, bookmark, moth, and more! There are even themed variants for specific authors, with more to come in the future.

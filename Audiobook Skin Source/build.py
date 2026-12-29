@@ -708,7 +708,7 @@ def pick(key,label,names,group,first,**k):
     return {"key":key,"type":"enum","label":label,"group":group,"default":0,"options":[{"value":i,"label":n} for i,n in enumerate([first]+names)],**k}
 def flag(key,label,group,on=True,**k): return {"key":key,"type":"bool","label":label,"group":group,"default":on,**k}
 settings=[
-  pick("wallpaint","Wall colour",["Library green","Night blue","Oxblood","Mulberry","Mustard","Dove grey"],"The room","From the cover"),
+  pick("wallpaint","Wall color",["Library green","Night blue","Oxblood","Mulberry","Mustard","Dove gray"],"The room","From the cover"),
   *mix("wallpaper","Wallpaper",["Garland stripe","Honeysuckle damask","Climbing roses","Peacock fans","Rose trellis","Sun and moon","Tartan","Bamboo","Moorish stars","Swallows","Toadstools","Ginkgo leaves","Rollers","Birch wood","Misty mountains","Flame stitch","Arches","Inlaid blocks","Stamped tin","Buttoned velvet","Willow boughs","Basketwork","Aran knit","Little town"],"The room"),
   *mix("shelf","Shelf",["Carved walnut","Inlaid mahogany","Old oak beam","Velvet runner","Burr walnut and ebony","Painted, egg and dart","Marble mantel","Lace runner"],"The room"),
   *mix("metal","Lamp metal",["Bronze","Brass","Copper","Pewter","Silver","Black iron","Rose gold","Verdigris","Gunmetal","Champagne gold","Antique bronze","Cream enamel"],"The room"),
@@ -719,7 +719,7 @@ settings=[
   pick("leaf","Contents page",["Old book","Library card","Wood panel","Tooled cloth","School slate","Star chart","Ledger"],"The book","Plain",default=2),
   flag("pets","Cat and mouse","The animals",description="The mouse comes out when you pause."),
   *mix("cat","Cat",["Ginger","Silver tabby","Black","Tuxedo","Siamese","Calico","Blue","Brown tabby","White","Tortoiseshell","Ginger and white","Spotted"],"The animals"),
-  *mix("mouse","Mouse",["Grey","White","Brown","Charcoal","Brown and white","Golden","Grey and white","Black and white","Blue","Russet"],"The animals"),
+  *mix("mouse","Mouse",["Gray","White","Brown","Charcoal","Brown and white","Golden","Gray and white","Black and white","Blue","Russet"],"The animals"),
   *mix("treat","Mouse's treat",["Cheese","Strawberry","Biscuit","Book","Acorn","Cherries","Cupcake","Cocoa"],"The animals"),
   *mix("cheese","Cheese",["Swiss","Brie","Blue","Red wax","Cheddar","Sage","Cranberry","Smoked"],"The animals"),
   flag("critters","Show the moth","The animals"),

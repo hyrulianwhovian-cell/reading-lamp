@@ -1,6 +1,6 @@
 # Reading Lamp
 
-A cosy reading-room player for audiobooks: a skin for [Plexamp](https://www.plex.tv/plexamp/).
+A cozy reading-room player for audiobooks: a skin for [Plexamp](https://www.plex.tv/plexamp/).
 
 ![Reading Lamp](docs/reading-lamp.webp)
 
@@ -25,7 +25,7 @@ python build.py --package
 
 That makes the skin in `Audiobook Skin`. See [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are made.
 
-## Licence
+## License
 
 [CC BY-NC 4.0](LICENSE.md). The Cosmere and Dungeon Crawler Carl designs are unofficial fan art, inspired by the books of Brandon Sanderson and Matt Dinniman.
 
