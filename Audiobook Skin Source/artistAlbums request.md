@@ -17,7 +17,7 @@ A new source for `repeat`, next to `relatedTracks`:
 - **Order:** by the library's sort title, or a choice of `sort`: `title` or `year`. Sort titles are how many audiobook libraries keep a series in order.
 - **In an item:** `{item.album}`, `{item.artist}`, `{item.year}`, `image: "item"`, and a flag for the playing album, such as `item.current`.
 - **On a tap:** an action that opens that album's page. `showAlbum` does this for the playing track today.
-- **For the program:** `artistAlbums.length`, and if possible the entries by position, as `queue[i].album` works now. Then a skin can find the playing album's place and show its neighbours.
+- **For the program:** `artistAlbums.length`, and if possible the entries by position, as `queue[i].album` works now. Then a skin can find the playing album's place and show its neighbors.
 
 It would only need fetching while a skin that uses it is worn, and only when the artist changes.
 
