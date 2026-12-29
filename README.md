@@ -1,0 +1,32 @@
+# Reading Lamp
+
+A cosy reading-room player for audiobooks: a skin for [Plexamp](https://www.plex.tv/plexamp/).
+
+![Reading Lamp](docs/reading-lamp.webp)
+
+Your book stands on a shelf under a stained-glass lamp, with its whole cover showing. Each book gets a room of its own, with a cat, a mouse and a moth, and you can decorate any of them yourself.
+
+## Install
+
+1. Download `Reading Lamp.plexampskin` from the latest release.
+2. In Plexamp, open the menu, then **Skin…**, then **…**, then **Open Skin…**, and choose the file.
+
+## Something wrong, or an idea?
+
+Open an issue. There's a form for problems and one for suggestions.
+
+## Build it
+
+Needs Python 3. In `Audiobook Skin Source`:
+
+```
+python build.py --package
+```
+
+That makes the skin in `Audiobook Skin`. See [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are made.
+
+## Licence
+
+[CC BY-NC 4.0](LICENSE.md). The Cosmere and Dungeon Crawler Carl designs are unofficial fan art, inspired by the books of Brandon Sanderson and Matt Dinniman.
+
+By Hyrulianwhovian & Claude
