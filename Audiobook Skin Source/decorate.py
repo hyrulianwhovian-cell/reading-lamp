@@ -14,9 +14,9 @@ TOP=9007199254740992      # 2 to the 53rd
 # variable it goes to. 0 is the book's own; the ordinary designs count up from 1, and the themed ones down from the last number, so
 # that there's room for more of either.
 KINDS=[("wallpaper","Wallpaper",64,"paperN"),("colour","Wall colour",24,None),("glass","Lamp",64,"glassN"),("shelf","Shelf",16,"shelfN"),("bookmark","Bookmark",48,"markN"),("cat","Cat",40,"catN"),("mouse","Mouse",40,"mouseN"),("treat","Mouse's treat",32,"treatN"),("moth","Moth",32,"mothN")]
-# The ones that came later, kept in trimN: (these can be added to, at the end only: there's space for three more)
-TRIMS=[("edges","Page edges",24,"edgeN"),("metal","Lamp metal",24,None),("cheese","Cheese",24,"cheeseN"),("leaf","Contents page",24,"leafN")]
-ORDER=["wallpaper","colour","metal","glass","shelf","bookmark","edges","cat","mouse","treat","cheese","moth","leaf"]      # as they're gone through
+# The ones that came later, kept in trimN: (these can be added to, at the end only: there's space for two more)
+TRIMS=[("edges","Page edges",24,"edgeN"),("metal","Lamp metal",24,None),("cheese","Cheese",24,"cheeseN"),("leaf","Contents page",24,"leafN"),("tone","Lamp colours",24,None)]
+ORDER=["wallpaper","colour","metal","glass","tone","shelf","bookmark","edges","cat","mouse","treat","cheese","moth","leaf"]      # as they're gone through
 FIRST=len(KINDS); MAIN=KINDS; KINDS=MAIN+TRIMS
 TAGS=2**20      # whose a trimN is: idN, and 64 times one more than the remainder of nameN by 16381
 K=len(KINDS)
@@ -26,7 +26,7 @@ IDS=64
 MORE=38**9; ROWS=8
 SAID=4      # pieces to a row for what's been chosen: every piece of a text costs something at every tick, even while the list is shut
 ODD=37**10              # names from here up are numbers, not letters
-assert ALL*IDS<=TOP//1.05 and 24**(len(TRIMS)+3)*TAGS<TOP
+assert ALL*IDS<=TOP//1.05 and 24**(len(TRIMS)+2)*TAGS<TOP
 COLOURS=[("Library green","#3f6a58"),("Night blue","#3f5684"),("Oxblood","#87423f"),("Mulberry","#764565"),("Mustard","#99772f"),("Dove grey","#86827c"),
  ("Teal","#2f6c70"),("Sky","#5f86a4"),("Forest","#3c5a3c"),("Sage","#7d8e6c"),("Moss","#6b7038"),("Terracotta","#a5583c"),("Rust","#8a4526"),("Coral","#b4685c"),("Rose","#a85f72"),
  ("Plum","#5a3858"),("Lavender","#7c719e"),("Indigo","#3d4078"),("Chocolate","#59402f"),("Caramel","#a67a4a"),("Cream","#b5a689"),("Charcoal","#4a4a4e"),("Slate","#56677a")]
@@ -41,6 +41,7 @@ def names(settings,extras_first):
         n=s["label"]; i=int(m[3])
         if m[1]: n=re.sub(r"^[^:]*: ","",n); n=n[0].upper()+n[1:]
         got.setdefault(m[2],{})[i+(extras_first[m[2]] if m[1] else 0)+1]=n
+    got["tone"]={1:"Matched to the room",2:"Its signature colours"}      # of a themed lamp
     got.setdefault("moth",{1:"Cream"})      # while there's only the one
     for k,_,room,_ in KINDS: assert len(got[k])<room and sorted(got[k])==list(range(1,len(got[k])+1)),k
     return got
@@ -91,7 +92,6 @@ out string kindName, designName, priText;
     funcs+="float placeOf(float k, float x) { return x > ordinary(k) + 0.5 ? ordinary(k) + room4(k) - x : x; }\n"
     funcs+="float keptAs(float k, float x) { return x > ordinary(k) + 0.5 ? ordinary(k) + room4(k) - x : x; }\n"
     one("state float bookCount, bookIndex;",decl+"state float bookCount, bookIndex;")
-    one("void main() {",funcs+"\nvoid main() {")
     sync=" ".join(f"keptR[{i}] = room{i} < {ALL*IDS}.0 ? room{i} : 0.0; keptT[{i}] = name{i}; keptM[{i}] = more{i}; keptX[{i}] = trim{i} < {TOP//2}.0 ? trim{i} : 0.0;" for i in range(N))
     apply=" ".join(f"if (d[{i}] > 0.5) {{ {v} = "+(f"d[{i}] - 1.0" if plain[k]==len(have[k]) else f"d[{i}] > {plain[k]}.5 ? {plain[k]+n-1}.0 - d[{i}] : d[{i}] - 1.0")+"; }" for i,(k,_,n,v) in enumerate(KINDS) if v and len(have[k])>1)
     unpack=" ".join(f"q = floor(r / {n}.0); d[{i}] = r - q * {n}.0; r = q;" for i,(_,_,n,_) in reversed(list(enumerate(MAIN))))
@@ -101,7 +101,11 @@ out string kindName, designName, priText;
     zero=lambda a: f"for (int i = 0; i < {K}; i++) {{ "+a+"[i] = 0.0; }"
     copy=lambda a,b: f"for (int i = 0; i < {K}; i++) {{ "+a+"[i] = "+b+"[i]; }"
     put=lambda what: " ".join(f"if (w == {i}.0) {{ {c} = wv; }}" for i,c in enumerate(cells if what=="room" else [f"{what}{i}" for i in range(N)]))
+    LAMP,TONE=(next(i for i,k in enumerate(KINDS) if k[0]==x) for x in ("glass","tone"))
+    funcs+=f"float lampOf(float own) {{ return d[{LAMP}] > 0.5 ? placeOf({LAMP}.0, d[{LAMP}]) - 1.0 : own; }}\n"      # which lamp it is, with what's been chosen
+    themed=f"lampOf(glassN) > {plain['glass']}.0 - 0.5"
     CHEESE=next(i for i,k in enumerate(KINDS) if k[0]=="cheese")
+    one("void main() {",funcs+"\nvoid main() {")
     main=f"""    if (turnedOver > 0.5) {{ slot = slotWas - 1.0; going = goingWas - 1.0; primed = primedWas - 1.0; namedAt = namedWas - 1.0; turnedOver = 0.0; }}
     // The room the listener's made for this book, if they have.
     if (newBook || begun < 0.5) {{      // (the first book of all isn't a change)
@@ -144,10 +148,11 @@ out string kindName, designName, priText;
     // The keys. (9: to the kept rooms, 6 and 7 through them, 20 on to clear one; 8 and 10: out.)
     if (cmd > 0.5) {{
     if (cmd == 1.0) {{ view = 1.0; }}
-    if (cmd == 2.0 || cmd == 3.0) {{ float by = cmd == 2.0 ? -1.0 : 1.0; for (int i = 0; i < 6; i++) {{ kindN = kindAt(mod(spotOf(kindN) + by + {K}.0, {K}.0)); if (kindN == {CHEESE}.0 ? pets > 0.5 && treatN == 0.0 : (kindN < 4.5 || kindN > 8.5 || (kindN > 7.5 ? {"critters > 0.5" if len(have["moth"])>1 else "false"} : pets > 0.5))) break; }} }}
+    if (cmd == 2.0 || cmd == 3.0) {{ float by = cmd == 2.0 ? -1.0 : 1.0; for (int i = 0; i < 6; i++) {{ kindN = kindAt(mod(spotOf(kindN) + by + {K}.0, {K}.0)); if (kindN == {TONE}.0 ? {themed} : kindN == {CHEESE}.0 ? pets > 0.5 && treatN == 0.0 : (kindN < 4.5 || kindN > 8.5 || (kindN > 7.5 ? {"critters > 0.5" if len(have["moth"])>1 else "false"} : pets > 0.5))) break; }} }}
     if (cmd == 4.0 || cmd == 5.0) {{
         float by = cmd == 4.0 ? -1.0 : 1.0; float many = most(kindN) + 1.0; int k = int(kindN);
         d[k] = keptAs(kindN, mod(placeOf(kindN, d[k]) + by + many, many));
+        if (kindN == {LAMP}.0 && !({themed})) {{ d[{TONE}] = 0.0; }}      // an ordinary lamp has only the one way to be
     }}
     if (cmd == 6.0) {{ page -= 1.0; }}
     if (cmd == 7.0) {{ page += 1.0; }}
@@ -158,6 +163,7 @@ out string kindName, designName, priText;
     if (cmd > 19.5) {{ int q = int(cmd - 20.0); going = rowAt[q]; sure = 1.0; for (int i = 0; i < 20; i++) {{ ch[{ROWS*20} + i] = ch[q * 20 + i]; }} }}
     cmd = 0.0;
     }}
+    if (kindN == {TONE}.0 && !({themed})) {{ kindN = {LAMP}.0; }}
     if ((view < 0.5 || looks < 0.5) && primed < -0.5 && looks < 60.0) {{      // for the first second or two, in case what's kept is slow to arrive; and once at least, if Decorate's tapped as the book changes
         looks += 1.0; {sync}
         slot = -1.0; used = 0.0; float free = -1.0; r = 0.0;
@@ -255,6 +261,8 @@ out string kindName, designName, priText;
     }}
     slotWas = slot + 1.0; goingWas = going + 1.0; primedWas = primed + 1.0; namedWas = namedAt + 1.0;
     leafN = leaf;
+    // A themed lamp that's been chosen has its signature colours, unless it's to match the room.
+    ownGlass = {themed} ? (d[{TONE}] > 0.5 ? d[{TONE}] - 1.0 : (d[{LAMP}] > 0.5 ? 1.0 : ownGlass)) : 0.0;
     {apply}
     wallTint = d[1];
     showMouse = view > 0.5 && view < 1.5 && ((kindN > 5.5 && kindN < 7.5) || kindN == {CHEESE}.0) ? 1.0 : 0.0;

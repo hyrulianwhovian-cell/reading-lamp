@@ -26,13 +26,17 @@ def save(path,data):
 # out the rest. glassN is 0-23 for the ordinary lamps, then the themed ones by their numbers; the others go the same way.
 from thin import thin, unread
 from small import small
-GLASS=[("plain1",[],0,12,0),("plain2",["more"],12,24,12),("themed1",["signs"],24,37,12),("themed2",["more"],37,44,37)]     # designs, extras, first glassN, one past the last, what to take off
+GLASS=[("plain1",[],0,12,0),("plain2",["more"],12,24,12),("themed1",["fit","signs"],24,37,12),("themed2",["fit","more"],37,44,37)]     # designs, extras, first glassN, one past the last, what to take off
 def piece(n): return open(os.path.join(HERE,"glass",n+".sksl"),encoding="utf8").read()
 def drawing(n): return open(os.path.join(HERE,"drawings",n+".sksl"),encoding="utf8").read()
+# The themed lamps take the cover's colours, but for these, which would be lost without one piece of their own: the two hion lines,
+# Gatsby's green light, the Emerald City's towers and the jack-o'-lantern.
+TELLING={26:"s0 > 0.7",32:"c.g > 0.8 && c.g - c.r > 0.3",40:"c.g > 0.6 && c.g - c.r > 0.24 && c.b > 0.31",43:"s0 > 0.86 || hi0 > 0.99 && c.b < 0.5"}
 SHADERS={}      # those made here, by name
 for body,more,first,end,off in GLASS:
     code=piece("head").replace("//MORE\n","".join(map(piece,more)))+piece(body)+piece("tail")
-    for n in range(first,end): SHADERS[f"glass{n}"]=thin(code,{"family":n-off},{})
+    code=code.replace("//RIM"," if (b < 71.0) { b = 7.0 + b * 0.9014; }" if body.startswith("themed") else "")      # no stripes along the rim of a themed one: the picture goes down to it
+    for n in range(first,end): SHADERS[f"glass{n}"]=thin(code.replace("TELLING",TELLING.get(n,"false")),{"family":n-off},{})
 UNDER={13:6,14:2,15:7,16:2,17:8,18:0}      # the ordinary coat a themed cat has under what it wears
 for n in range(13): SHADERS[f"cat{n}"]=thin(drawing("cat"),{"fur":n},{"is":"fur"})
 for n in range(13,19): SHADERS[f"cat{n}"]=thin(drawing("cat2"),{"fur":n},{"who":"fur","is":"under"},{"under":UNDER[n]})
@@ -94,7 +98,7 @@ state float fold;                    // where the open pages lie along the seek 
 out float lampX, lampY, lampW, lampH;   // where the lamp hangs
 out float turn, perch, mothX, mothY;
 out float push, pushT, wayY, wayW, coverTop;       // for a coin: the metal Pushed against and how long since; the middle of its path, and its stretch; and where the cover starts below it
-out float catN, mouseN, treatN, cheeseN, metalN, glassN;
+out float catN, mouseN, treatN, cheeseN, metalN, glassN, ownGlass;      // ownGlass: a themed lamp in its signature colours
 out color metal, gilt;                // the lamp's castings, and the same metal polished: the chains, the paper, the shelf
 out float paperN, shelfN, front;        // which wallpaper and shelf, and how flat the shelf's front is
 out float mouseOut, catEyes, catGaze, petTime;
@@ -204,6 +208,7 @@ FIND_author
     kind = mod(lot2 + lot4, 2.0) < 0.5 ? max(kind - 2.0, 0.0) : 12.0 + mod(lot3, 12.0);
     paperN = among(mod(lot3 + lot4, 2.0) < 0.5 ? mod(lot, 12.0) : 12.0 + mod(lot2, 12.0), MASK_wallpaper, lot2 + lot3);
     shelfN = among(mod(floor(lot / 12.0), 8.0), MASK_shelf, lot2 + lot4);
+    ownGlass = 0.0;
     glassN = among(kind, MASK_glass, lot + lot2);
     markN = among(mod(floor(lot3 / 14.0), 24.0), MASK_bookmark, lot + lot2 + lot4);
     edgeN = among(mod(lot4, 12.0), MASK_edges, lot + lot3);
@@ -226,7 +231,7 @@ DRAW_moth
         float whosePack = 0.0; float own_wallpaper = 0.0; float own_glass = 0.0; float own_cat = 0.0; float own_mouse = 0.0; float own_treat = 0.0; float own_bookmark = 0.0; float own_moth = 0.0;
 OWN_author
         if (own_wallpaper > 0.5) { paperN = OWN_wallpaper; }
-        if (own_glass > 0.5) { glassN = OWN_glass; }
+        if (own_glass > 0.5) { glassN = OWN_glass; ownGlass = 1.0; }
         if (own_cat > 0.5) { catN = OWN_cat; }
         if (own_mouse > 0.5) { mouseN = OWN_mouse; }
         if (own_treat > 0.5) { treatN = OWN_treat; }
@@ -315,9 +320,9 @@ OWN_author
     flut = flut > 0.01 ? flut - flut * 2.6 * h : 0.0;
 
     // The moth goes round the lamp while there's a story on, and settles on the shade when it stops.
-    // It rests there now and then too: half a minute's flying, then a minute off.
-    roam = playing ? mod(roam + realDt, 90.0) : 0.0;
-    perch = skin.ease(playing && roam < 32.0 && !resting && critters > 0.5 ? 0.0 : 1.0, 1.6);
+    // It rests there now and then too: half a minute's flying, then half a minute off, its wings slowly opening and closing.
+    roam = playing ? mod(roam + realDt, 60.0) : 0.0;
+    perch = skin.ease(playing && roam < 30.0 && !resting && critters > 0.5 ? 0.0 : 1.0, 1.6);
     if (skin.changed(tick30)) { mothT = time; }
     float mt = mothT * 0.9;
     float2 fly = flown(mt, lampW);
@@ -484,7 +489,7 @@ def shade():
     return {"type":"box","style":{"position":"absolute","left":0,"right":0,"top":0,"alignItems":"center"},"children":[
      {"type":"box","rotate":"=swing / skin.tau","translateX":"=-sin(swing) * 190.0","translateY":"=lampTier == 5.0 ? -50.0 : 0.0","children":[
       *[{"type":"box","when":f"=lampTier == {i}.0","style":{"width":w,"height":w*108/172}} for i,w in enumerate(LAMPS)],
-      *designs("glass","glassN",0,44,{"light":"=sqrt(light)","seed":"=lampSeed","pane1":"=pane1","pane2":"=pane2","pane3":"=pane3","paneC":"=paneC","paneA":"=paneA","metal":"=metal","grey":"=grey","spot":"=spot"},radius=SOFT,density=3,style=FILL)]}]}
+      *designs("glass","glassN",0,44,{"light":"=sqrt(light)","seed":"=lampSeed","pane1":"=pane1","pane2":"=pane2","pane3":"=pane3","paneC":"=paneC","paneA":"=paneA","metal":"=metal","grey":"=grey","spot":"=spot","signature":"=ownGlass"},radius=SOFT,density=3,style=FILL)]}]}
 parts={
  "book":{"type":"box","as":"book","contain":True,"containAlign":"center end","style":{"width":"100%","height":"100%","aspectRatio":"art"},"children":[
    # The mouse is drawn for a moment as each book opens, while it's still out of sight behind the cover, so that it's ready to come out.
@@ -589,7 +594,7 @@ root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
   p.alpha = glow ? 0.16 * on : mix(0.15, 0.32, on) * (1.35 - part);
   p.color = glow ? #4a9cff : skin.mixc(#62aaff, #c4e6ff, on);
 }"""},
-        *designs("moth","mothN",0,20,{"flap":"=perch > 0.98 ? 0.75 : 0.5 + 0.5 * sin(mothT * 34.0)","beat":"=perch > 0.98 ? 0.0 : mothT","light":"=light"}," && critters > 0.5 && out01 < 0.99",
+        *designs("moth","mothN",0,20,{"flap":"=perch > 0.98 ? 0.68 + 0.24 * sin(mothT * 2.2) : 0.5 + 0.5 * sin(mothT * 34.0)","beat":"=perch > 0.98 ? 0.0 : mothT","light":"=light"}," && critters > 0.5 && out01 < 0.99",
           opacity="=1.0 - out01",rotate="=perch > 0.98 ? -0.06 : 0.05 * sin(mothT * 2.3)",translateX="=mothX - sin(swing) * 210.0",translateY="=mothY",style={"position":"absolute","left":"50%","marginLeft":-15,"top":93,"width":30,"height":30},landscape={"style":{"top":65}})
         ]},
       {"type":"box","when":"landscape","style":{"flex":1,"minWidth":0,"justifyContent":"center","paddingRight":56,"paddingTop":44},"children":[{"use":"names"}]}]},
