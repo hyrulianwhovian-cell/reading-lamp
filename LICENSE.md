@@ -1,0 +1,7 @@
+# Licence
+
+Reading Lamp © 2026 Hyrulianwhovian & Claude
+
+Licensed under the [Creative Commons Attribution-NonCommercial 4.0 International licence](https://creativecommons.org/licenses/by-nc/4.0/). The [full text](https://creativecommons.org/licenses/by-nc/4.0/legalcode) applies.
+
+You may share and adapt it with credit, but not for commercial use.
