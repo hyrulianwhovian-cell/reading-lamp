@@ -1,0 +1,13 @@
+// sliding along the stars on the Contents page: the stars go with the finger, wait for the player, and never show another chapter's
+import {boot,skin} from './lib.mjs'; const k=await boot(); const J=JSON.stringify(skin(process.argv[2])); let bad=0,n=0;
+const is=(what,got,want)=>{n++; if(Math.abs(got-want)>1e-6){bad++; console.log(`WRONG ${what}: ${got}, not ${want}`)}};
+const start=(style,W=402,H=874)=>{const e=new k.SkinEngine(J,1); if(e.error())throw e.error(); e.setVariables({}); e.layout(W,H,0,0,0,0,1,W>H,W>=600,false); e.setText({title:'c',artist:'A',album:'Saltmarsh'}); e.setItems('queue',[...Array(9)].map((_,i)=>({id:'q'+i,title:'c'+i,artist:'A',album:'Saltmarsh',duration:'1',albumId:'b',rating:'-1'})),4);
+ const at={track:1,artId:1,position:5,duration:200,playing:1,queuePosition:5,queueLength:9,ratingStyle:style,rating:-1,dialTouch:0,dialTurn:0}; const go=(o={},f=3)=>{Object.assign(at,o); for(let i=0;i<f;i++){e.setPlayback(at); const r=e.frame(1/60,true,0,0); if(r)throw r} return e.value('starsNow')}; go({},30); return {e,go}};
+{const {e,go}=start(1); is('unrated',go(),-1); is('touched, not moved',go({dialTouch:1}),-1); is('one step',go({dialTurn:1.2}),2); is('three',go({dialTurn:3.9}),6); is('past the end',go({dialTurn:8}),10); is('back one from the end',go({dialTurn:7}),8);
+ is('let go, player not caught up',go({dialTouch:0,dialTurn:0},30),8); is('player caught up',go({rating:8}),8); is('rated elsewhere after',go({rating:4}),4); is('slide again, down',go({dialTouch:1,dialTurn:-1}),2); is('to none',go({dialTurn:-3}),0); go({dialTouch:0,dialTurn:0,rating:-1}); is('cleared',go({},120),-1)}
+{const {e,go}=start(1); go({dialTouch:1,dialTurn:3}); go({dialTouch:0,dialTurn:0}); is('player never agrees',go({},120),-1)}
+{const {e,go}=start(2); is('halves',go({dialTouch:1,dialTurn:7}),7); go({dialTouch:0,dialTurn:0,rating:7}); is('halves kept',go({},120),7)}
+{const {e,go}=start(1); go({dialTouch:1,dialTurn:4}); go({dialTouch:0,dialTurn:0},1); e.setText({title:'d',artist:'A',album:'Saltmarsh'}); is('the next chapter has its own',go({track:2,queuePosition:6,rating:-1},2),-1)}
+for(const [W,H] of [[320,568],[402,874],[1280,800]])for(const style of [0,1,2]){const {e,go}=start(style,W,H); const d=e.controls().filter(c=>c.kind==='dial'),s=e.controls().filter(c=>/^Rate \d of 5$/.test(c.label)),h=e.controls().filter(c=>c.label==='Love this chapter'); is(`${W} style ${style} sliders`,d.length,style?1:0); is(`${W} style ${style} stars`,s.length,style?5:0); is(`${W} style ${style} heart`,h.length,style?0:1);
+ if(d[0]){is(`${W} style ${style} step`,d[0].detent||+d[0].detents,style===2?15:30); if(d[0].height<38||d[0].width<130)is(`${W} too small`,d[0].height,44)}}
+console.log(`${n} tried, ${bad} wrong`); process.exit(bad?1:0);

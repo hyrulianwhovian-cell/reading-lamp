@@ -15,6 +15,7 @@ The checks run on the skins site's own engine, which isn't ours to share. To get
 | `linter` | What the skins site checks at upload |
 | `unread` | Unused values in the drawings, which stop some Android phones drawing anything |
 | `old-rooms` | Rooms kept with 1.0.0 still look the same |
+| `stars` | Tapping and sliding to rate a chapter |
 | `decorate`, `trimmings`, `lamp-colors`, `room-list`, `quick-tap` | Choosing, keeping, clearing and listing rooms |
 | `turning` | Turning the phone doesn't lose anything (`old` acts like Plexamp before 5.1) |
 | `book-returns` | A book that comes back gets the same room |
