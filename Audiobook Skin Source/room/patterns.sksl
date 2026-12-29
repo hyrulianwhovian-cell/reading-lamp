@@ -1,0 +1,797 @@
+// Drawn once by bake.mjs into the skin's pictures/room.png, which room.sksl looks up. Nothing here ships as a shader.
+// The papers: red the figure's tone (0.25 the ground, less a dark line), green gilt, blue the cover's accent.
+// The woods: red the grain, green knots and cracks, blue a soft noise for paper and velvet.
+uniform float2 origin;    // of the tile, in its own points
+uniform float paper;      // 0-5 and 8-13 a wallpaper, 6 plain wood, 7 the oak beam's front, 14 burr walnut, 15-17 the themed wallpapers
+uniform float scale;      // pixels a point
+const float PI = 3.14159265;
+float hash(float2 q) { float3 v = fract(float3(q.x, q.y, q.x) * 0.1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+float grain(float2 q) { float2 c = floor(q); float2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(c), hash(c + float2(1.0, 0.0)), f.x), mix(hash(c + float2(0.0, 1.0)), hash(c + float2(1.0, 1.0)), f.x), f.y); }
+float ink(float d) { return clamp(0.5 - d * 1.6, 0.0, 1.0); }          // inside a shape, d < 0
+float2 spin(float2 q, float a) { float c = cos(a); float s = sin(a); return float2(q.x * c + q.y * s, q.y * c - q.x * s); }
+// A leaf from the origin along +x.
+float leaf(float2 q, float len, float wide, float belly) {
+  float r = clamp(q.x / len, 0.0, 1.0);
+  return max(abs(q.y) - wide * sin(PI * pow(r, belly)), max(-q.x, q.x - len)) * 0.9;
+}
+float ring(float2 q, float r, float w) { return abs(length(q) - r) - w; }
+// An arc of a ring, from angle a either way by b.
+float curl(float2 q, float r, float w, float a, float b) { float2 u = spin(q, a); float t = atan(u.y, u.x); return max(ring(q, r, w * (1.0 - 0.6 * abs(t) / b)), (abs(t) - b) * r); }
+// Mixing layers: x figure's tone, y gilt, z the accent colour, w a dark line.
+float4 lay(float4 o, float4 n, float a) { return mix(o, n, clamp(a, 0.0, 1.0)); }
+
+float4 stripes(float2 q) {
+  float x = mod(q.x + 32.0, 64.0) - 32.0; float ax = abs(x);
+  float satin = ink(ax - 15.0);
+  float4 o = float4(0.42 * satin + 0.05 * sin(q.x * 3.1) * satin, 0.0, 0.0, 0.0);
+  o = lay(o, float4(0.6, 1.0, 0.0, 0.0), ink(abs(ax - 17.2) - 0.45) * 0.9);
+  o = lay(o, float4(0.5, 0.0, 0.0, 0.0), ink(abs(ax - 19.4) - 0.3) * 0.7);
+  // A trailing garland between the satin bands.
+  float gx = mod(q.x, 64.0) - 32.0; float ph = q.y * PI / 27.0; float sx = 3.6 * sin(ph);
+  o = lay(o, float4(0.62, 0.15, 0.0, 0.0), ink(abs(gx - sx) - 0.55) * step(abs(gx), 11.0));
+  for (int i = 0; i < 2; i++) {
+    float n = floor(q.y / 27.0 + 0.5) + float(i) - 0.5; float yy = (n) * 27.0; float side = mod(n - 0.5, 2.0) < 0.5 ? 1.0 : -1.0;
+    float2 u = float2((gx - 3.6 * side * 0.98) * side, q.y - yy);
+    float s2 = sin(yy * PI / 27.0);
+    u = float2((gx - 3.6 * s2) * s2, q.y - yy);
+    float d = min(leaf(spin(u, -0.75), 8.5, 2.3, 0.8), leaf(spin(u + float2(0.0, 5.0), 0.6), 7.0, 1.9, 0.8));
+    o = lay(o, float4(0.72, 0.0, 0.0, 0.0), ink(d));
+    float2 b = u - float2(-5.2, 0.0);
+    o = lay(o, float4(0.7, 0.0, 0.85, 0.0), ink(length(b) - 2.2)); o = lay(o, float4(0.9, 0.9, 0.0, 0.0), ink(length(b) - 0.8));
+  }
+  return o;
+}
+
+float4 damask(float2 q) {
+  float W = 64.0; float H = 156.0;
+  // Ogees that share their sides: a point is in its own column's, or in the next one's, which hangs half a repeat lower.
+  float col = floor(q.x / W + 0.5); float x = q.x - col * W; float drop = mod(abs(col), 2.0) < 0.5 ? 0.0 : H * 0.5;
+  float yy = mod(q.y + drop + H * 0.5, H) - H * 0.5; float band = W * (0.5 + 0.47 * cos(2.0 * PI * yy / H));
+  if (abs(x) > band) { x = W - abs(x); yy = mod(q.y + drop, H) - H * 0.5; band = W * (0.5 + 0.47 * cos(2.0 * PI * yy / H)); }
+  float ax = abs(x);
+  float4 o = float4(0.0);
+  float f = ax - band;
+  o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(abs(f + 2.0) - 2.3));
+  o = lay(o, float4(0.75, 0.75, 0.0, 0.0), ink(abs(f + 2.0) - 0.45));
+  float2 p = float2(ax, yy) / 1.28;
+  // The palmette.
+  float d = 99.0; float vein = 99.0;
+  float2 b = p - float2(0.0, 20.0);
+  for (int i = 0; i < 5; i++) {
+    float k = float(i); float a = -PI * 0.5 + k * (0.30 + 0.045 * k); float len = 42.0 - 4.6 * k - 1.3 * k * k;
+    float2 u = spin(b - float2(1.2 * k, 0.0), a); u.y -= 0.0050 * k * u.x * u.x;
+    float rad = 4.7 - 0.45 * k; float al = clamp(u.x, 0.0, len - rad); float l = length(u - float2(al, 0.0)) - mix(0.7, rad, pow(al / (len - rad), 1.25)); d = min(d, l); if (l < 0.0) { vein = min(vein, abs(u.y) - 0.35 + smoothstep(0.0, len, u.x) * 0.5); }
+  }
+  o = lay(o, float4(0.62, 0.0, 0.0, 0.0), ink(d)); o = lay(o, float4(0.30, 0.0, 0.0, 0.3), ink(vein) * ink(d + 0.8));
+  // Scrolls and a foot.
+  float s = min(curl(p - float2(12.0, 26.0), 7.5, 1.7, 0.6, 2.3), curl(p - float2(8.5, 39.0), 5.0, 1.4, 0.2, 2.2));
+  s = min(s, leaf(spin(p - float2(0.0, 25.0), PI * 0.5), 27.0, 3.8, 0.7));
+  o = lay(o, float4(0.68, 0.0, 0.0, 0.0), ink(s));
+  o = lay(o, float4(0.85, 0.9, 0.0, 0.0), ink(min(length(p - float2(0.0, 21.0)) - 3.0, length(p - float2(12.0, 26.0)) - 2.0)));
+  o = lay(o, float4(0.6, 0.0, 0.7, 0.0), ink(length(p - float2(0.0, 21.0)) - 1.7));
+  // A sprig at the crown.
+  float c = min(leaf(spin(p - float2(0.0, -34.0), -PI * 0.5), 15.0, 2.4, 0.9), leaf(spin(p - float2(0.0, -34.0), -0.75), 10.0, 1.9, 0.9));
+  o = lay(o, float4(0.60, 0.25, 0.0, 0.0), ink(c));
+  // Little seeds fill the ground.
+  float2 z = float2(mod(ax, 9.0) - 4.5, mod(yy + 5.0 * mod(floor(ax / 9.0), 2.0), 10.0) - 5.0);
+  o = lay(o, float4(0.26, 0.0, 0.0, 0.0), ink(length(z) - 0.9) * step(o.x, 0.02) * step(7.0, -f) * step(1.5, min(min(d, s), c)));
+  return o;
+}
+
+float4 bloom(float4 o, float2 u, float r) {
+  float a = atan(u.y, u.x); float l = length(u); float w = abs(fract(a / (2.0 * PI) * 6.0) - 0.5) * 2.0;
+  float d = l - r * (0.80 + 0.22 * sqrt(1.0 - w));
+  o = lay(o, float4(0.12, 0.0, 0.0, 0.6), ink(d - 1.0)); o = lay(o, float4(0.60 + 0.30 * l / r, 0.0, 1.0, 0.0), ink(d));
+  o = lay(o, float4(0.35, 0.0, 0.8, 0.35), ink((1.0 - w) * 2.0 * 0.0 + abs(w - 1.0) * l * 0.5 - 0.35) * ink(d + 1.2) * step(r * 0.35, l));
+  float w2 = abs(fract(a / (2.0 * PI) * 6.0 + 0.5) - 0.5) * 2.0; float d2 = l - r * 0.52 * (0.80 + 0.22 * sqrt(1.0 - w2));
+  o = lay(o, float4(0.98, 0.0, 0.62, 0.0), ink(d2)); o = lay(o, float4(0.85, 1.0, 0.0, 0.0), ink(l - r * 0.24));
+  return o;
+}
+float4 vines(float2 q) {
+  float W = 84.0; float H = 150.0;
+  float4 o = float4(0.0);
+  // Small willow leaves behind.
+  for (int k = 0; k < 2; k++) {
+    float2 g = q + float2(W * 0.5 * float(k), 0.0); float gx = mod(g.x, W) - W * 0.5; float sx = -13.0 * sin(q.y * 2.0 * PI / H + float(k) * PI + 0.6);
+    float cy = floor(q.y / 12.5); float ny = (cy + 0.5) * 12.5; float ax0 = -13.0 * sin(ny * 2.0 * PI / H + float(k) * PI + 0.6);
+    o = lay(o, float4(0.20, 0.0, 0.0, 0.0), ink(abs(gx - sx) - 0.5));
+    float d = min(leaf(spin(float2(gx - ax0, q.y - ny - 3.0), -0.55), 13.0, 2.3, 0.8), leaf(spin(float2(-gx + ax0, q.y - ny - 3.0), -0.55), 13.0, 2.3, 0.8));
+    o = lay(o, float4(0.24, 0.0, 0.0, 0.0), ink(d));
+  }
+  float col = floor(q.x / W); float x = q.x - (col + 0.5) * W; float y = q.y + (mod(abs(col), 2.0) < 0.5 ? 0.0 : H * 0.25);
+  float w = 2.0 * PI / H; float amp = 17.0; float sx = amp * sin(y * w); float slope = amp * w * cos(y * w);
+  float ds = abs(x - sx) / sqrt(1.0 + slope * slope) - 1.25;
+  float gap = H / 6.0; float n0 = floor(y / gap);
+  for (int i = -1; i < 3; i++) {
+    float n = n0 + float(i); float ny = n * gap; float nx = amp * sin(ny * w); float side = mod(abs(n), 2.0) < 0.5 ? 1.0 : -1.0;
+    float2 u = float2((x - nx) * side, y - ny); float2 v = spin(u, -0.62); v.y += 0.011 * v.x * v.x;
+    float d = leaf(v, 29.0, 7.2 + 0.7 * sin(v.x * 1.25), 0.78);
+    o = lay(o, float4(0.10, 0.0, 0.0, 0.55), ink(d - 1.1)); o = lay(o, float4(0.52 + 0.22 * smoothstep(5.0, -5.0, v.y), 0.0, 0.0, 0.0), ink(d));
+    float ribs = min(abs(v.y) - 0.45, abs(mod(v.x + abs(v.y) * 0.9, 4.6) - 2.3) - 0.22); o = lay(o, float4(0.26, 0.0, 0.0, 0.3), ink(ribs) * ink(d + 1.0) * 0.8);
+  }
+  o = lay(o, float4(0.10, 0.0, 0.0, 0.5), ink(ds - 0.9)); o = lay(o, float4(0.66, 0.35, 0.0, 0.0), ink(ds));
+  float half1 = floor(y / (H * 0.5)); float fy = (half1 + 0.5) * H * 0.5; float fs = sin(fy * w);
+  o = bloom(o, float2(x - amp * fs - 7.0 * fs, y - fy), 12.5);
+  float by = floor(y / (H * 0.5) + 0.5) * H * 0.5;
+  for (int i = 0; i < 3; i++) { float t = float(i) - 1.0; float2 u = float2(x + 8.0 * (cos(by * w)) + 3.0 * t * t, y - by - 6.0 * t); o = lay(o, float4(0.95, 0.25, 0.75, 0.0), ink(length(u) - 2.5)); o = lay(o, float4(1.0, 0.8, 0.2, 0.0), ink(length(u + float2(0.7, 0.8)) - 0.6)); }
+  return o;
+}
+
+float4 peacock(float2 q) {
+  float W = 58.0; float H = 31.0; float4 o = float4(0.0);
+  float row0 = floor(q.y / H);
+  // From the back row to the front: the nearest scale that covers this point wins.
+  for (int i = 3; i >= 0; i--) {
+    float row = row0 + float(i); float off = mod(abs(row), 2.0) < 0.5 ? 0.0 : W * 0.5;
+    float cx = floor((q.x - off) / W + 0.5) * W + off; float2 u = float2(q.x - cx, q.y - (row + 0.0) * H); u.y = u.y;
+    float2 c = float2(u.x, u.y); float r = length(float2(c.x, c.y)); if (c.y > 0.0 && false) { r = 99.0; }
+    float R = W * 0.5 + 1.6; float d = max(r - R, 0.0) + (r <= R ? r - R : 0.0);
+    if (r > R) { continue; }
+    float a = atan(c.x, -c.y); float barb = abs(fract(a * 7.0 / PI * 2.0 + 0.5) - 0.5);
+    o = float4(0.16 + 0.20 * (1.0 - r / R), 0.0, 0.0, 0.0);
+    o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink((0.12 - (0.5 - barb) * 0.24) * r * 0.45 - 0.3) * smoothstep(5.0, 14.0, r));
+    o = lay(o, float4(0.75, 0.95, 0.0, 0.0), ink(abs(r - R + 1.6) - 0.6)); o = lay(o, float4(0.30, 0.0, 0.0, 0.2), ink(abs(r - R + 4.2) - 0.35));
+    float2 e = float2(c.x, c.y + 14.5); float ed = length(e * float2(1.0, 0.82));
+    o = lay(o, float4(0.60, 0.8, 0.0, 0.0), ink(ed - 8.2)); o = lay(o, float4(0.55, 0.0, 0.95, 0.0), ink(ed - 6.9));
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.6), ink(length((e - float2(0.0, 1.0)) * float2(1.0, 0.85)) - 4.2)); o = lay(o, float4(0.95, 0.5, 0.2, 0.0), ink(length(e - float2(0.0, 0.2)) - 1.5));
+  }
+  return o;
+}
+
+float4 trellis(float2 q) {
+  float W = 58.0; float H = 82.0; float4 o = float4(0.0);
+  float u = q.x / W + q.y / H; float v = q.x / W - q.y / H; float k = 1.0 / sqrt(1.0 / (W * W) + 1.0 / (H * H));
+  float iu = floor(u); float iv = floor(v); float du = (0.5 - abs(fract(u) - 0.5)) * k; float dv = (0.5 - abs(fract(v) - 0.5)) * k;
+  float over = mod(abs(floor(u + 0.5)) + abs(floor(v + 0.5)), 2.0);
+  float a = over < 0.5 ? du : dv; float b = over < 0.5 ? dv : du;
+  o = lay(o, float4(0.34, 0.0, 0.0, 0.0), ink(b - 2.6)); o = lay(o, float4(0.62, 0.8, 0.0, 0.0), ink(abs(b - 1.7) - 0.4));
+  o = lay(o, float4(0.0, 0.0, 0.0, 0.35), ink(a - 3.6)); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(a - 2.6)); o = lay(o, float4(0.66, 0.8, 0.0, 0.0), ink(abs(a - 1.7) - 0.4));
+  // A posy in each window.
+  float cu = iu + 0.5; float cv = iv + 0.5; float2 c = float2((cu + cv) * 0.5 * W, (cu - cv) * 0.5 * H); float2 p = q - c; float ax = abs(p.x);
+  float d = leaf(spin(float2(ax, p.y - 1.0), 0.95), 15.0, 3.3, 0.8); d = min(d, leaf(spin(float2(ax, p.y - 1.0), -0.7), 13.0, 2.9, 0.8)); d = min(d, max(abs(p.x) - 0.6, max(-p.y, p.y - 21.0)));
+  o = lay(o, float4(0.52, 0.0, 0.0, 0.0), ink(d));
+  o = bloom(o, p - float2(0.0, -3.0), 8.4);
+  // A stud where the laths cross.
+  float2 x0 = float2((floor(u + 0.5) + floor(v + 0.5)) * 0.5 * W, (floor(u + 0.5) - floor(v + 0.5)) * 0.5 * H); float l = length(q - x0);
+  o = lay(o, float4(0.0, 0.0, 0.0, 0.4), ink(l - 5.2)); o = lay(o, float4(0.8, 1.0, 0.0, 0.0), ink(l - 4.2)); o = lay(o, float4(0.55, 0.3, 0.6, 0.0), ink(l - 2.2));
+  return o;
+}
+
+float star(float2 u, float r, float n, float thin) { float a = atan(u.y, u.x) + PI * 0.5; float s = PI / n; float t = abs(mod(a + s, 2.0 * s) - s); float2 e = length(u) * float2(cos(t), sin(t)); return (e.x + e.y * thin - r) / sqrt(1.0 + thin * thin); }
+float4 heavens(float2 q) {
+  float W = 76.0; float H = 92.0; float col = floor(q.x / W + 0.5); float2 u = float2(q.x - col * W, 0.0); float y = q.y + (mod(abs(col), 2.0) < 0.5 ? 0.0 : H * 0.5); float row = floor(y / H + 0.5); u.y = y - row * H;
+  float4 o = float4(0.0); float odd = mod(abs(row + col), 2.0);
+  o = lay(o, float4(0.26, 0.0, 0.0, 0.0), ink(abs(length(u) - 25.0) - 0.4) * step(0.35, fract(atan(u.y, u.x) * 18.0 / PI)));
+  if (odd < 0.5) {
+    // A sun, with a face's worth of quiet in the middle.
+    o = lay(o, float4(0.55, 0.6, 0.0, 0.0), ink(star(spin(u, PI / 8.0), 13.0, 8.0, 3.4))); o = lay(o, float4(0.8, 1.0, 0.0, 0.0), ink(star(u, 19.0, 8.0, 5.2)));
+    o = lay(o, float4(0.10, 0.0, 0.0, 0.5), ink(length(u) - 6.6)); o = lay(o, float4(0.80, 0.55, 0.65, 0.0), ink(length(u) - 5.6)); o = lay(o, float4(1.0, 0.9, 0.0, 0.0), ink(length(u + float2(1.2, 1.4)) - 1.6));
+  } else {
+    float m = max(length(u) - 12.5, 9.8 - length(u - float2(5.4, -2.2))); o = lay(o, float4(0.82, 0.9, 0.0, 0.0), ink(m)); o = lay(o, float4(0.45, 0.3, 0.5, 0.0), ink(m + 1.8));
+    o = lay(o, float4(0.9, 0.9, 0.0, 0.0), ink(star(u - float2(7.5, -2.0), 5.0, 5.0, 2.2)));
+  }
+  float2 g = float2(mod(q.x, W) - W * 0.5, mod(q.y + H * 0.25, H * 0.5) - H * 0.25);
+  o = lay(o, float4(0.75, 0.85, 0.0, 0.0), ink(star(g, 6.0, 4.0, 5.0)));
+  float2 z = float2(mod(q.x + W * 0.25, W * 0.5) - W * 0.25, mod(q.y, H * 0.5) - H * 0.25); if (abs(z.x) < 30.0) { o = lay(o, float4(0.55, 0.3, 0.0, 0.0), ink(length(z - float2(2.0, 3.0)) - 1.1)); o = lay(o, float4(0.45, 0.0, 0.0, 0.0), ink(length(z - float2(-9.0, -8.0)) - 0.8)); }
+  return o;
+}
+float2 wrap(float2 q, float2 c, float2 s) { return mod(q - c + s * 0.5, s) - s * 0.5; }   // from the nearest copy of c
+
+float4 sett(float t) {
+  float a = abs(mod(t, 72.0) - 36.0); float4 o = float4(0.06, 0.0, 0.0, 0.0);
+  o = lay(o, float4(0.52, 0.0, 0.0, 0.0), ink(a - 13.0)); o = lay(o, float4(0.05, 0.0, 0.0, 0.55), ink(abs(a - 8.0) - 1.6));
+  o = lay(o, float4(0.60, 0.0, 1.0, 0.0), ink(abs(a - 27.5) - 2.6)); o = lay(o, float4(0.85, 1.0, 0.0, 0.0), ink(abs(a - 20.0) - 0.75)); return lay(o, float4(0.85, 0.9, 0.0, 0.0), ink(a - 0.7));
+}
+float4 tartan(float2 q) { float tw = 0.5 + 0.5 * sin((q.x + q.y) * PI * 0.5); float4 o = mix(sett(q.x), sett(q.y), 0.5 + 0.34 * (tw * 2.0 - 1.0)); o.x += 0.07 * (tw - 0.5); return o; }
+
+float4 bamboo(float2 q) {
+  float2 S = float2(96.0, 140.0); float4 o = float4(0.0);
+  for (int i = 0; i < 3; i++) {
+    float k = float(i); float cx = k < 0.5 ? 52.0 : (k < 1.5 ? 22.0 : 78.0); float r = k < 0.5 ? 2.6 : (k < 1.5 ? 5.2 : 4.0); float gap = k < 0.5 ? 28.0 : 35.0; float tone = k < 0.5 ? 0.22 : 0.56;
+    float lean = 2.2 * sin(q.y * 2.0 * PI / S.y + k * 2.0); float x = wrap(q, float2(cx + lean, 0.0), S).x; float n = mod(q.y + k * 11.0, gap) - gap * 0.5;
+    float d = abs(x) - r - 0.9 * exp(-n * n / 3.0); o = lay(o, float4(0.05, 0.0, 0.0, 0.45), ink(d - 1.0)); o = lay(o, float4(tone * (1.0 - 0.45 * x / r * 0.6), 0.0, 0.0, 0.0), ink(d));
+    o = lay(o, float4(tone + 0.25, k < 0.5 ? 0.3 : 0.85, 0.0, 0.0), ink(abs(n) - 0.6) * ink(d)); o = lay(o, float4(0.12, 0.0, 0.0, 0.4), ink(abs(n - 1.7) - 0.4) * ink(d));
+  }
+  for (int i = 0; i < 6; i++) {
+    float k = float(i); float side = mod(k, 2.0) < 0.5 ? 1.0 : -1.0; float2 c = float2(k < 2.5 ? 22.0 : 78.0, 18.0 + 46.7 * mod(k, 3.0) + (k < 2.5 ? 0.0 : 20.0)); c.x += side * 5.0;
+    float2 u = wrap(q, c, S); u.x *= side; u.y -= 0.012 * u.x * u.x;
+    for (int j = 0; j < 4; j++) { float a = -0.95 + 0.62 * float(j); float2 v = spin(u - float2(0.0, 0.0), a); float d = leaf(v, 27.0 - 2.5 * abs(float(j) - 1.5), 3.1, 0.62); float acc = j == 1 ? 0.7 : 0.0;
+      o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(d - 0.9)); o = lay(o, float4(0.62 + 0.10 * float(j) * 0.6, 0.0, acc, 0.0), ink(d)); o = lay(o, float4(0.34, 0.0, 0.0, 0.1), ink(abs(v.y) - 0.3) * ink(d + 0.8)); }
+  }
+  return o;
+}
+
+float4 moorish(float2 q) {
+  float2 u = mod(q, 64.0) - 32.0; float2 a = abs(u); float A = 22.6; float dg = (a.x + a.y) * 0.7071; float sq = max(a.x, a.y);
+  float d = min(sq, dg) - A; float4 o = float4(0.10, 0.0, 0.0, 0.0);
+  o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(d + 1.8)); o = lay(o, float4(0.80, 1.0, 0.0, 0.0), ink(abs(d) - 0.9)); o = lay(o, float4(0.06, 0.0, 0.0, 0.5), ink(abs(d + 2.9) - 0.6));
+  float k = 0.62; float e = min(sq, dg) - A * k; o = lay(o, float4(0.62, 0.0, 0.85, 0.0), ink(e)); o = lay(o, float4(0.85, 0.9, 0.0, 0.0), ink(abs(e) - 0.55));
+  float t = atan(u.y, u.x); float l = length(u); float pet = l - 9.5 * (0.62 + 0.38 * abs(cos(t * 4.0))); o = lay(o, float4(0.95, 0.3, 0.0, 0.0), ink(pet)); o = lay(o, float4(0.12, 0.0, 0.0, 0.5), ink(l - 3.0)); o = lay(o, float4(0.9, 1.0, 0.0, 0.0), ink(l - 2.0));
+  // The crosses between the stars.
+  float2 c = 32.0 - a; float cl = length(c); float ct = atan(c.y, c.x); float in1 = 1.0 - ink(d - 1.6);
+  float bud = min(leaf(float2(max(c.x, c.y), min(c.x, c.y)) - float2(4.5, 0.0), 17.0, 3.4, 0.7), cl - 3.4); o = lay(o, float4(0.52, 0.0, 0.0, 0.0), ink(bud) * in1); o = lay(o, float4(0.8, 0.9, 0.0, 0.0), ink(cl - 2.2)); o = lay(o, float4(0.7, 0.0, 0.8, 0.0), ink(length(float2(max(c.x, c.y) - 11.5, min(c.x, c.y))) - 1.5) * in1);
+  return o;
+}
+
+float4 bird(float4 o, float2 u, float s, float acc) {
+  u /= s; float ay = abs(u.y); float2 w = float2(u.x - 3.5, ay - 1.0); w = spin(w, 1.75); w.y -= 0.018 * w.x * w.x;
+  float wing = leaf(w, 21.0, 3.7, 0.55); float tail = leaf(spin(float2(u.x + 6.0, ay - 0.3), 2.86), 15.0, 1.25, 0.5); float body = min(leaf(u + float2(9.0, 0.0), 19.0, 3.3, 1.25), length(u - float2(7.2, 0.0)) - 2.7); float beak = leaf(u - float2(9.2, 0.0), 3.6, 0.8, 0.5);
+  float d = min(min(wing, tail), min(body, beak)); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink((d - 1.0) * s)); o = lay(o, float4(0.66, 0.0, 0.0, 0.0), ink(min(wing, tail) * s));
+  o = lay(o, float4(0.36, 0.0, 0.0, 0.2), ink((abs(mod(w.x, 3.6) - 1.8) - 0.25) * s) * ink((wing + 0.6) * s) * step(6.0, w.x)); o = lay(o, float4(0.82, 0.0, 0.0, 0.0), ink(body * s)); o = lay(o, float4(0.7, 0.0, acc, 0.0), ink((length(u - float2(5.4, 0.0)) - 2.1) * s)); return lay(o, float4(0.9, 1.0, 0.0, 0.0), ink(beak * s));
+}
+float4 swallows(float2 q) {
+  float2 S = float2(120.0); float4 o = float4(0.0);
+  // Loose trails of leaves blow across behind them.
+  for (int i = 0; i < 2; i++) { float k = float(i); float y = mod(q.y - 60.0 * k + 30.0 + 9.0 * sin(q.x * PI / 60.0 + k * PI), 120.0) - 60.0; o = lay(o, float4(0.26, 0.0, 0.0, 0.0), ink(abs(y) - 0.5));
+    float n = floor(q.x / 12.0) + 0.5; float x = q.x - n * 12.0; float s = mod(n - 0.5, 2.0) < 0.5 ? 1.0 : -1.0; float d = leaf(spin(float2(x + 4.0, y * s), 0.75), 11.0, 2.2, 0.8); o = lay(o, float4(0.32, 0.0, 0.0, 0.0), ink(d));
+    if (mod(n - 0.5, 5.0) < 0.5) { o = lay(o, float4(0.75, 0.0, 0.7, 0.0), ink(length(float2(x + 1.0, y * s + 5.0)) - 2.0)); } }
+  o = bird(o, spin(wrap(q, float2(30.0, 62.0), S), -0.70), 1.18, 1.0); o = bird(o, spin(wrap(q, float2(88.0, 4.0), S), -0.35) , 1.05, 1.0); o = bird(o, spin(wrap(q, float2(92.0, 74.0), S), -1.25), 0.78, 0.7); o = bird(o, spin(wrap(q, float2(24.0, 116.0), S), 0.25), 0.74, 0.7);
+  return o;
+}
+
+float4 stool(float4 o, float2 u, float s, float acc) {
+  u /= s; float stem = max(abs(u.x + 0.6 * sin(u.y * 0.18)) - 2.0 - 0.06 * max(u.y, 0.0), max(-u.y, u.y - 17.0)); float2 e = u / float2(12.5, 11.0); float dome = (length(e) - 1.0) * 11.0; float cap = max(dome, u.y - 1.0 - 1.2 * cos(u.x * 0.2)); float gill = max((length((u - float2(0.0, 1.2)) / float2(11.0, 3.0)) - 1.0) * 3.0, -u.y);
+  float d = min(stem, min(cap, gill)); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink((d - 1.0) * s)); o = lay(o, float4(0.80 - 0.04 * u.x, 0.0, 0.0, 0.0), ink(stem * s)); o = lay(o, float4(0.40, 0.0, 0.0, 0.15), ink(gill * s)); o = lay(o, float4(0.55 - 0.03 * u.y, 0.0, acc, 0.0), ink(cap * s));
+  float sp = min(min(length(u - float2(-5.0, -3.2)) - 1.9, length(u - float2(2.2, -6.0)) - 2.1), min(length(u - float2(6.6, -2.2)) - 1.5, length(u - float2(0.0, -1.4)) - 1.2)); return lay(o, float4(1.0, 0.75, 0.0, 0.0), ink(sp * s) * ink((cap + 0.6) * s));
+}
+float4 fern(float4 o, float2 u, float len, float s, float tone) {
+  u.x = (u.x - 0.006 * u.y * u.y) * s; float y = -u.y; float n = floor(y / 4.2 + 0.5); float r = clamp(1.0 - n * 4.2 / len, 0.0, 1.0); float2 v = float2(abs(u.x), y - n * 4.2); float d = leaf(spin(v, 0.45), 15.0 * r * (0.35 + 0.65 * smoothstep(0.0, 9.0, y)) + 0.5, 1.75, 0.7); if (n < 0.5 || n * 4.2 > len) { d = 9.0; }
+  d = min(d, max(abs(u.x) - 0.6, max(-y, y - len))); return lay(o, float4(tone, 0.0, 0.0, 0.0), ink(d));
+}
+float4 woodland(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  o = fern(o, wrap(q, float2(14.0, 58.0), S), 46.0, 1.0, 0.30); o = fern(o, wrap(q, float2(64.0, 116.0), S), 46.0, -1.0, 0.30); o = fern(o, wrap(q, float2(50.0, 60.0), S), 34.0, -1.0, 0.22); o = fern(o, wrap(q, float2(100.0, 120.0), S), 34.0, 1.0, 0.22);
+  for (int i = 0; i < 2; i++) { float2 c = float2(30.0 + 52.0 * float(i), 112.0 + 60.0 * float(i)); float2 u = wrap(q, c, S);
+    for (int j = 0; j < 3; j++) { float k = float(j) - 1.0; float2 v = spin(u - float2(3.0 * k, 0.0), 0.55 * k); o = fern(o, v, 36.0 - 6.0 * abs(k), k < 0.0 ? 1.0 : -1.0, j == 1 ? 0.52 : 0.40); }
+    o = lay(o, float4(0.75, 0.0, 0.85, 0.0), ink(min(length(u - float2(-9.0, -1.0)), min(length(u - float2(9.0, -2.0)), length(u - float2(5.0, 2.0)))) - 2.0)); }
+  for (int i = 0; i < 2; i++) { float2 c = float2(30.0 + 52.0 * float(i), 40.0 + 60.0 * float(i));
+    o = stool(o, wrap(q, c, S), 1.25, 1.0); o = stool(o, wrap(q, c + float2(-15.0, 11.0), S), 0.66, 0.85); o = stool(o, wrap(q, c + float2(15.0, 9.0), S), 0.80, 0.85);
+    float2 g = wrap(q, c + float2(0.0, 22.0), S); float tuft = 9.0; for (int j = 0; j < 5; j++) { float a = -PI * 0.5 + 0.38 * (float(j) - 2.0); tuft = min(tuft, leaf(spin(g - float2(4.4 * (float(j) - 2.0), 0.0), a), 9.0, 1.1, 0.5)); } o = lay(o, float4(0.50, 0.0, 0.0, 0.0), ink(tuft));
+    float2 z = wrap(q, c + float2(26.0, -24.0), S); o = lay(o, float4(0.8, 0.9, 0.0, 0.0), ink(length(z) - 1.2)); z = wrap(q, c + float2(21.0, -16.0), S); o = lay(o, float4(0.6, 0.6, 0.0, 0.0), ink(length(z) - 0.8)); }
+  return o;
+}
+
+// A ginkgo leaf, its stalk at u and its fan opening along +x.
+float4 fan(float4 o, float2 u, float s, float tone, float acc) {
+  u /= s; float2 v = u - float2(7.0, 0.0); float r = length(v); float a = atan(v.y, v.x); float aa = abs(a);
+  float rim = 15.5 - 1.6 * aa * aa + 0.45 * sin(a * 9.0 + 1.0) + 0.25 * sin(a * 21.0) - 5.5 * exp(-a * a * 60.0); float d = max(r - rim, (aa - 1.12 - 0.012 * r) * max(r, 2.0) * 0.9);
+  float stalk = max(abs(u.y - 0.05 * (u.x - 7.0) * (u.x - 7.0) * 0.5) - 0.55, max(-3.5 - u.x, u.x - 8.0)); d = min(d, stalk);
+  o = lay(o, float4(0.05, 0.0, 0.0, 0.35), ink((d - 0.8) * s)); o = lay(o, float4(tone + 0.012 * r, 0.0, acc, 0.0), ink(d * s));
+  float vein = (abs(fract(a * 5.0 + 0.5) - 0.5)) / 5.0 * r - 0.16; o = lay(o, float4(tone - 0.10, 0.0, acc * 0.6, 0.0), 0.75 * ink(vein * s) * ink((d + 1.4) * s) * step(3.0, r));
+  return lay(o, float4(0.75, 0.9, 0.0, 0.0), ink((abs(d + 0.35) - 0.28) * s) * 0.65);
+}
+float4 ginkgo(float2 q) {
+  float2 S = float2(88.0, 112.0); float4 o = float4(0.0);
+  o = fan(o, spin(wrap(q, float2(20.0, 14.0), S), 0.85), 1.15, 0.42, 0.0);
+  o = fan(o, spin(wrap(q, float2(70.0, 36.0), S), 2.25), 0.88, 0.34, 0.55);
+  o = fan(o, spin(wrap(q, float2(30.0, 84.0), S), -0.75), 0.95, 0.36, 0.0);
+  o = fan(o, spin(wrap(q, float2(74.0, 98.0), S), -2.05), 1.05, 0.40, 0.0);
+  return o;
+}
+
+// The themed ones: a city of keeps in the mist, plains split into plateaus, and moons that rain spores on the sea.
+float4 keep(float4 o, float2 u, float hw, float tall, float roof, float tone) {
+  float ax = abs(u.x); float body = max(ax - hw, max(u.y, -tall - u.y)); float cone = max(ax - (hw + 1.6) * clamp((u.y + tall + roof) / roof, 0.0, 1.0), max(u.y + tall, -u.y - tall - roof)); float d = min(body, cone); float fade = smoothstep(0.0, -20.0, u.y);
+  o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.9) * fade); o = lay(o, float4(tone - 0.05 * u.x / hw, 0.0, 0.0, 0.0), ink(body) * fade); o = lay(o, float4(tone + 0.14, 0.0, 0.0, 0.0), ink(cone)); o = lay(o, float4(0.75, 0.9, 0.0, 0.0), ink(max(ax - 0.35, abs(u.y + tall + roof + 1.5) - 2.2)));
+  float win = max(abs(ax - (hw > 4.0 ? 2.0 : 0.0)) - 0.7, abs(mod(u.y, 9.0) - 4.5) - 1.7); return lay(o, float4(0.8, 0.8, 0.5, 0.0), ink(win) * ink(body + 1.0) * fade * step(u.y, -12.0));
+}
+float4 mists(float2 q) {
+  float2 S = float2(96.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 u = wrap(q, float2(24.0 + 48.0 * float(i), 72.0 + 60.0 * float(i)), S - float2(0.0, 0.0)); u.y = mod(q.y - (72.0 + 60.0 * float(i)) + 100.0, 120.0) - 100.0; float m = i == 0 ? 1.0 : -1.0;
+    o = keep(o, u - float2(-11.0 * m, 0.0), 3.2, 27.0, 11.0, 0.26); o = keep(o, u - float2(10.0 * m, 0.0), 3.6, 34.0, 13.0, 0.30); o = keep(o, u, 5.4, 45.0, 19.0, 0.38); }
+  for (int i = 0; i < 6; i++) { float k = float(i); float y = mod(q.y - 20.0 * k - 8.0 + 4.5 * sin(q.x * PI / 48.0 + k * 2.1) + 2.0 * sin(q.x * PI / 16.0 + k), 120.0) - 60.0; float swell = 0.5 + 0.5 * sin(q.x * PI / 48.0 + k * 1.7 + 1.0); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), 0.60 * ink(abs(y) - 1.7 * swell * swell + 0.1) * step(0.12, swell)); }
+  return o;
+}
+float4 plains(float2 q) {
+  float cell = 112.0 / 3.0; float2 g = floor(q / cell); float2 best = float2(0.0); float2 bi = float2(0.0); float bd = 1e6;
+  for (int j = 0; j < 9; j++) { float2 i = g + float2(mod(float(j), 3.0) - 1.0, floor(float(j) / 3.0) - 1.0); float2 w = mod(i + 9.0, 3.0); float2 z = (i + 0.12 + 0.76 * float2(hash(w + 3.0), hash(w + 21.0))) * cell; float e = dot(z - q, z - q); if (e < bd) { bd = e; best = z; bi = w; } }
+  float d = 99.0; for (int j = 0; j < 25; j++) { float2 i = g + float2(mod(float(j), 5.0) - 2.0, floor(float(j) / 5.0) - 2.0); float2 w = mod(i + 9.0, 3.0); float2 z = (i + 0.12 + 0.76 * float2(hash(w + 3.0), hash(w + 21.0))) * cell; float2 v = z - best; if (dot(v, v) > 0.01) { d = min(d, dot((best + z) * 0.5 - q, normalize(v))); } }
+  d += 0.5 * sin(q.x * PI / 7.0) * sin(q.y * PI / 8.0); float4 o = float4(0.02, 0.0, 0.0, 0.35); float h = hash(bi + 40.0); o = lay(o, float4(0.22 + 0.13 * h, 0.0, 0.0, 0.0), ink(1.5 - d)); o = lay(o, float4(0.62, 0.7, 0.0, 0.0), ink(abs(d - 2.0) - 0.35)); o = lay(o, float4(0.14 + 0.13 * h, 0.0, 0.0, 0.0), ink(abs(d - 6.0) - 0.25) * 0.5);
+  if (h > 0.66) { float2 u = q - best; for (int j = 0; j < 2; j++) { float2 v = u - float2(4.2 * float(j) - 2.0, 2.0 * float(j)); float r = length(v); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(r - 2.9)); o = lay(o, float4(0.6, 0.0, 0.7, 0.0), ink(r - 2.2)); o = lay(o, float4(0.3, 0.0, 0.3, 0.0), ink(max(abs(v.x) - 0.3, r - 1.8))); } }
+  return o;
+}
+float4 spores(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 u = q - float2(26.0 + 52.0 * float(i), 24.0 + 60.0 * float(i)); u.x = mod(u.x + 52.0, 104.0) - 52.0; u.y = mod(u.y + 20.0, 120.0) - 20.0; float r = length(u);
+    o = lay(o, float4(0.45, 0.6, 0.0, 0.0), ink(abs(r - 14.6) - 0.35)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(r - 11.8)); o = lay(o, float4(0.62 - 0.018 * u.x - 0.018 * u.y, 0.0, 0.75, 0.0), ink(r - 11.0)); o = lay(o, float4(0.45, 0.0, 0.55, 0.0), ink(min(length(u - float2(-3.5, 2.5)) - 2.6, min(length(u - float2(4.0, -3.5)) - 1.9, length(u - float2(3.0, 5.0)) - 1.3))));
+    if (u.y > 11.0 && u.y < 74.0) { float2 g = float2(u.x, u.y) / 2.9; float2 c = floor(g); float2 v = (fract(g) - 0.25 - 0.5 * float2(hash(c + 50.0 + float(i)), hash(c + 80.0))) * 2.9; float wide = 2.2 + 0.055 * u.y; float in1 = step(abs((c.x + 0.5) * 2.9), wide + 1.0) * step(0.12 + 0.004 * u.y, hash(c + 11.0)); o = lay(o, float4(0.60, 0.45, 0.3, 0.0), ink(length(v) - 0.55 - 0.45 * hash(c + 5.0)) * in1 * smoothstep(74.0, 60.0, u.y)); }
+    for (int j = 0; j < 3; j++) { float k = float(j); float w = 21.0 - 4.5 * k; float y = u.y - 77.0 - 4.8 * k + 1.3 * cos(u.x * PI / 7.0 + k * 1.1); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(abs(y) - 0.75 * smoothstep(w, w - 12.0, abs(u.x))) * step(abs(u.x), w)); } }
+  return o;
+}
+
+float box(float2 u, float2 h) { float2 e = abs(u) - h; return max(e.x, e.y); }
+float2 drop2(float2 q, float2 c, float2 s) { return float2(mod(q.x - c.x + s.x * 0.5, s.x) - s.x * 0.5, mod(q.y - c.y + s.y * 0.6, s.y) - s.y * 0.6); }
+float4 swell(float4 o, float2 u, float wide, float n) { for (int j = 0; j < 4; j++) { float k = float(j); if (k >= n) { break; } float w = wide - 6.0 * k; float x = u.x + 3.0 * k * (mod(k, 2.0) * 2.0 - 1.0); float y = u.y - 5.2 * k + 1.5 * sin(x * 0.42 + k * 1.4); o = lay(o, float4(0.44, 0.0, 0.0, 0.0), ink(abs(y) - 0.85 * smoothstep(w, w - 14.0, abs(x))) * step(abs(x), w)); } return o; }
+float cap4(float2 p, float2 a, float2 b, float r) { float2 e = p - a; float2 d = b - a; return length(e - d * clamp(dot(e, d) / dot(d, d), 0.0, 1.0)) - r; }
+// The Shattered Plains: plateaus standing out of their chasms, bridges over, and a crew running one more to the front.
+// The broken edge of a slab, a at its ends: straight runs between corners set at random.
+float slabEdge(float x, float w, float s, float a) { float n = clamp((x / w * 0.5 + 0.5) * 7.0, 0.0, 6.999); float c = floor(n); float f = fract(n); float h0 = c < 0.5 ? a : 0.55 + 0.45 * hash(float2(c, s)); float h1 = c > 5.5 ? a : 0.55 + 0.45 * hash(float2(c + 1.0, s)); float m = 0.25 + 0.5 * hash(float2(c, s + 5.0)); f = f < m ? 0.18 * f / m : 0.18 + 0.82 * (f - m) / (1.0 - m); return mix(h0, h1, f) + 0.03 * (grain(float2(x * 0.9, s)) - 0.5); }
+float man(float2 u, float step1) { float d = length(u - float2(0.3, -5.6)) - 0.85; d = min(d, max(abs(u.x) - 0.85, abs(u.y + 3.5) - 1.5)); float2 l = float2(abs(u.x - 0.25 * step1) - 0.75 * (u.y + 2.2) * 0.5, u.y + 1.1); return min(d, max(abs(l.x) - 0.42, abs(l.y) - 1.2)); }
+float4 plateaus(float2 q) {
+  float2 S = float2(200.0, 150.0); float4 o = float4(0.0, 0.0, 0.0, 0.85); q.y = mod(q.y, 150.0);
+  for (int n = 0; n < 12; n++) {      // from the back to the front, one tile and what hangs over from the one above
+    float k = float(n); float row = floor(k / 3.0); float in1 = mod(k, 3.0); float r2 = mod(row, 3.0); float id = r2 * 3.0 + in1;
+    float a = mod(in1 + r2, 3.0); float w = a < 0.5 ? 38.0 : (a < 1.5 ? 22.0 : 31.0); float before = r2 < 0.5 ? (in1 < 0.5 ? 0.0 : (in1 < 1.5 ? 81.0 : 130.0)) : (r2 < 1.5 ? (in1 < 0.5 ? 0.0 : (in1 < 1.5 ? 49.0 : 116.0)) : (in1 < 0.5 ? 0.0 : (in1 < 1.5 ? 67.0 : 148.0)));      // big, small and middling, in turn
+    float cx = before + w + (r2 < 0.5 ? 0.0 : (r2 < 1.5 ? 62.0 : 24.0)); float cy = (row - 1.0) * 50.0 + 17.0 + 5.0 * (hash(float2(id, 9.0)) - 0.5);
+    float2 u = float2(mod(q.x - cx + 100.0, 200.0) - 100.0, q.y - cy); float slant = 0.10 * (hash(float2(id, 14.0)) - 0.5) * u.x; float front = 14.5 * slabEdge(u.x, w, id + 1.0, 0.22) + slant; float back = -14.5 * slabEdge(u.x, w, id + 20.0, 0.12) + slant; float side = abs(u.x) - w;
+    float top = max(max(back - u.y, u.y - front), side); float fall = 19.0 + 4.0 * grain(float2(u.x * 0.2, id)); float cliff = max(max(front - u.y, u.y - front - fall), side); float down = clamp((u.y - front) / fall, 0.0, 1.0);
+    float strata = 0.5 + 0.5 * sin(u.x * 1.15 + 3.0 * grain(float2(u.x * 0.25, u.y * 0.05 + id)) ); float face = 0.30 + 0.17 * strata - 0.10 * step(0.78, fract((u.y - front) * 0.16 + 0.12 * grain(float2(u.x * 0.3, id)))) - 0.12 * smoothstep(-w, w, u.x);
+    o = lay(o, float4(face * (1.0 - down), 0.0, 0.0, 0.75 * down * down), ink(cliff)); o = lay(o, float4(0.53 + 0.10 * hash(float2(id, 12.0)) + 0.05 * (grain(u * float2(0.18, 0.5) + id * 9.0) - 0.5) - 0.0016 * u.x, 0.0, 0.0, 0.0), ink(top));
+    o = lay(o, float4(0.80, 0.55, 0.0, 0.0), ink(abs(u.y - front) - 0.42) * ink(side)); o = lay(o, float4(0.62, 0.0, 0.0, 0.0), ink(abs(u.y - back) - 0.25) * ink(side) * 0.7);
+    float2 g = float2(u.x / 6.0, u.y / 3.4); float2 c = floor(g); float2 v = (g - c - 0.25 - 0.5 * float2(hash(c + id), hash(c + id + 31.0))) * float2(6.0, 3.4); o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(length(v * float2(0.8, 1.2)) - 0.55 - 0.5 * hash(c + 8.0)) * step(0.62, hash(c + id * 3.0)) * ink(top + 2.0));      // rockbuds
+    // a bridge to the next one along
+    float2 b = u - float2(w - 4.0, 1.0); float run = 13.5; float sag = 0.8 * sin(PI * clamp(b.x / run, 0.0, 1.0)); if (id != 1.0 && id != 4.0 && id != 6.0) { float deck = max(abs(b.y - sag) - 1.7, max(-b.x, b.x - run)); o = lay(o, float4(0.0, 0.0, 0.0, 0.9), ink(deck - 0.9)); o = lay(o, float4(0.74 - 0.20 * step(0.55, fract(b.x / 2.2)), 0.25, 0.0, 0.0), ink(deck)); o = lay(o, float4(0.85, 0.8, 0.0, 0.0), ink(abs(abs(b.y - sag) - 1.7) - 0.28) * ink(max(-b.x, b.x - run))); }
+    if (id == 5.0) {
+      // Bridge Four, running.
+      float2 m = (u - float2(-2.0, 6.5)) / 1.35; float legs = 99.0; for (int j = 0; j < 7; j++) { float f = float(j); legs = min(legs, man(m - float2(-15.0 + 5.0 * f, 0.4 * mod(f, 2.0)), mod(f, 2.0) * 2.0 - 1.0)); } float plank = box(m - float2(0.0, -7.6), float2(20.0, 1.35)); o = lay(o, float4(0.05, 0.0, 0.0, 0.6), ink(min(legs, plank) - 0.6)); o = lay(o, float4(0.06, 0.0, 0.0, 0.55), ink(legs)); o = lay(o, float4(0.86, 0.35, 0.0, 0.0), ink(plank)); o = lay(o, float4(0.45, 0.2, 0.0, 0.0), ink(max(abs(mod(m.x, 4.0) - 2.0) - 0.3, plank)));
+    }
+    if (id == 6.0) {
+      // A chrysalis, with a gemheart in it.
+      float2 m = u - float2(2.0, 1.0); float shell = max(length(float2(m.x / 12.0, (m.y + 1.0) / 13.0)) - 1.0, (m.y - 2.5) / 10.0) * 11.0; float ribs = abs(fract(atan(m.x, -m.y - 1.0) * 2.4 + 0.5) - 0.5) * length(m) * 0.42 - 0.35; o = lay(o, float4(0.0, 0.0, 0.0, 0.8), ink(shell - 0.9)); o = lay(o, float4(0.34 - 0.012 * m.x, 0.0, 0.0, 0.0), ink(shell)); o = lay(o, float4(0.16, 0.0, 0.0, 0.1), ink(ribs) * ink(shell + 0.6)); float2 z = m - float2(0.0, -4.2); float gem = max(abs(z.x) * 0.86 + abs(z.y) * 0.5, abs(z.y)) - 4.0; o = lay(o, float4(0.62, 0.3, 0.6, 0.0), 0.55 * smoothstep(9.0, 0.0, length(z)) * ink(shell)); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(gem - 0.7)); o = lay(o, float4(0.92 - 0.10 * step(0.0, z.x) - 0.12 * step(0.0, z.y + 0.6 * abs(z.x)), 0.35, 1.0, 0.0), ink(gem));
+    }
+    if (id == 0.0) {
+      // A warcamp's banner and three with spears.
+      float2 m = (u - float2(-4.0, 6.0)) / 1.3; float d = 99.0; for (int j = 0; j < 3; j++) { float2 f = m - float2(6.0 + 4.6 * float(j), 1.0 * mod(float(j), 2.0)); d = min(d, min(man(f, 1.0), max(abs(f.x - 1.7) - 0.28, abs(f.y + 5.0) - 5.0))); } o = lay(o, float4(0.06, 0.0, 0.0, 0.55), ink(d)); float pole = max(abs(m.x + 5.0) - 0.4, max(m.y, -m.y - 19.0)); float cloth = max(abs(m.y + 14.2 + 0.7 * sin(m.x * 0.7)) - 3.9, max(-5.0 - m.x, m.x - 7.0 + abs(m.y + 14.2) * 0.7)); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(min(pole, cloth) - 0.7)); o = lay(o, float4(0.8, 0.8, 0.0, 0.0), ink(pole)); o = lay(o, float4(0.52, 0.0, 0.95, 0.0), ink(cloth));
+    }
+  }
+  return o;
+}
+// Urithiru, ten tiers above the clouds, and Windrunners coming home.
+float cloudTop(float x, float s) { float a = x * PI / 100.0; return 3.4 * abs(sin(a * 4.0 + s)) + 2.4 * abs(sin(a * 7.0 + s * 2.3)) + 1.2 * abs(sin(a * 13.0 + s)); }
+float4 cloud(float4 o, float2 q, float cx, float cy, float w, float s) { float2 u = float2(mod(q.x - cx + 100.0, 200.0) - 100.0, mod(q.y - cy + 75.0, 150.0) - 75.0); float f = clamp(1.0 - pow(abs(u.x) / w, 2.0), 0.0, 1.0); float top = -(1.0 + cloudTop(u.x, s)) * pow(f, 0.6) - 3.0 * f; float d = max(max(top - u.y, u.y - 3.5 * f), abs(u.x) - w); o = lay(o, float4(0.0, 0.0, 0.0, 0.3), ink(d - 0.9) * 0.7); o = lay(o, float4(0.50 - 0.026 * (u.y - top), 0.0, 0.0, 0.0), ink(d)); return lay(o, float4(0.80, 0.5, 0.0, 0.0), ink(abs(u.y - top) - 0.38) * ink(abs(u.x) - w + 2.0)); }
+float4 peak(float4 o, float2 q, float cx, float cy, float tall, float w, float s) {
+  float2 u = float2(mod(q.x - cx + 100.0, 200.0) - 100.0, mod(q.y - cy + 110.0, 150.0) - 110.0); float n = 5.0 * (grain(float2(u.x * 0.16 + s, s)) - 0.5) + 2.2 * (grain(float2(u.x * 0.5, s + 4.0)) - 0.5); float top = -tall + abs(u.x) * tall / w + n; float d = max(top - u.y, u.y); float ridge = u.x + 2.6 * sin(u.y * 0.23 + s) + 0.16 * (u.y + tall); float fade = smoothstep(2.0, -20.0, u.y);
+  o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(d * 0.7 - 0.9) * fade); o = lay(o, float4(mix(0.33, 0.14, step(0.0, ridge)) + 0.05 * sin(u.y * 0.9 + u.x * 0.7), 0.0, 0.0, 0.0), ink(d * 0.7) * fade); float snow = u.y + tall * 0.62 + 4.2 * (abs(fract(u.x * 0.13 + s) - 0.5) * 2.0 - 0.5); return lay(o, float4(mix(0.72, 0.46, step(0.0, ridge)), 0.0, 0.0, 0.0), ink(max(d, snow) * 0.7));
+}
+float4 urithiru(float2 q) {
+  float2 S = float2(200.0, 150.0); float4 o = float4(0.0);
+  o = peak(o, q, 34.0, 92.0, 52.0, 34.0, 1.0); o = peak(o, q, 168.0, 94.0, 60.0, 36.0, 5.0); o = peak(o, q, 66.0, 98.0, 36.0, 26.0, 9.0); o = peak(o, q, 134.0, 98.0, 40.0, 26.0, 3.0);
+  float2 u = float2(mod(q.x, 200.0) - 100.0, mod(q.y - 104.0 + 112.0, 150.0) - 112.0);      // the tower's foot
+  float crag = max(u.y - 12.0, max(-4.0 + 0.012 * u.x * u.x * 0.6 + 2.5 * (grain(float2(u.x * 0.3, 2.0)) - 0.5) - u.y, abs(u.x) - 46.0)); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(crag - 0.8)); o = lay(o, float4(0.27 + 0.10 * sin(u.x * 0.8 + 2.0 * grain(float2(u.x * 0.4, 1.0))), 0.0, 0.0, 0.0), ink(crag));
+  for (int i = 0; i < 5; i++) { float k = float(i) - 2.0; float2 v = u - float2(k * 19.0, -1.0 + 1.6 * k * k * 0.5); float d = length(v * float2(1.0, 2.6)) - 7.2; o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(min(d, max(abs(v.x) - 7.2, abs(v.y - 1.6) - 1.6)) - 0.6)); o = lay(o, float4(0.30, 0.0, 0.0, 0.0), ink(max(abs(v.x) - 7.2, abs(v.y - 1.4) - 1.4))); o = lay(o, float4(0.56, 0.0, 0.0, 0.0), ink(d)); o = lay(o, float4(0.85, 0.9, 0.0, 0.0), ink(abs(d + 1.1) - 0.35)); }      // the Oathgates
+  for (int i = 0; i < 10; i++) {
+    float k = float(i); float hw = 27.5 - 2.35 * k; float base = -4.0 - 8.4 * k; float lean = 0.55 * k; float2 v = float2(u.x - lean, u.y - base); float bow = 0.0024 * v.x * v.x * (1.0 - 0.05 * k); v.y += bow - 0.6; float body = max(abs(v.x) - hw, max(v.y, -8.6 - v.y)); float x = v.x / hw; float round1 = sqrt(clamp(1.0 - x * x, 0.0, 1.0));
+    o = lay(o, float4(0.0, 0.0, 0.0, 0.6), ink(body - 0.9)); o = lay(o, float4(0.26 + 0.30 * round1 - 0.17 * x, 0.0, 0.0, 0.0), ink(body));
+    float col = asin(clamp(x, -1.0, 1.0)) * 7.0 * (hw / 14.0 + 0.6); float arch = max(abs(mod(col, 2.4) - 1.2) - 0.62, abs(v.y + 3.1) - 1.9); arch = min(arch, 99.0); o = lay(o, float4(0.10, 0.0, 0.0, 0.25), ink(arch) * ink(body + 0.7)); o = lay(o, float4(0.92, 0.95, 0.25, 0.0), ink(arch + 0.12) * step(0.52, hash(float2(floor(col / 2.4), k + 3.0))) * ink(body + 0.7));
+    float lip = max(abs(v.x) - hw - 1.3, abs(v.y + 7.6) - 0.75); o = lay(o, float4(0.0, 0.0, 0.0, 0.4), ink(lip - 0.6)); o = lay(o, float4(0.78 - 0.14 * x, 0.35, 0.0, 0.0), ink(lip)); float crop = max(abs(v.x) - hw + 0.4, abs(v.y + 8.9 + 0.5 * sin(v.x * 2.4)) - 0.75); o = lay(o, float4(0.46, 0.0, 0.8, 0.0), ink(crop) * step(k, 8.5));      // fields on the ledges
+  }
+  float2 f = u - float2(5.4, -89.5); float crown = max(abs(f.x) - 3.0 - 0.15 * f.y, abs(f.y) - 2.8); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(crown - 0.8)); o = lay(o, float4(0.66 - 0.03 * f.x, 0.0, 0.0, 0.0), ink(crown)); o = lay(o, float4(0.95, 1.0, 0.0, 0.0), ink(max(abs(f.x) - 0.45, abs(f.y + 5.6) - 3.2)));
+  o = cloud(o, q, 28.0, 112.0, 52.0, 1.0); o = cloud(o, q, 172.0, 109.0, 50.0, 2.6); o = cloud(o, q, 100.0, 123.0, 66.0, 4.1); o = cloud(o, q, 6.0, 130.0, 58.0, 0.4); o = cloud(o, q, 60.0, 30.0, 20.0, 2.0); o = cloud(o, q, 146.0, 20.0, 17.0, 3.3);
+  for (int i = 0; i < 4; i++) {      // Windrunners
+    float k = float(i); float2 c = k < 0.5 ? float2(44.0, 14.0) : (k < 1.5 ? float2(29.0, 23.0) : (k < 2.5 ? float2(24.0, 6.0) : float2(166.0, 38.0))); float m = k > 2.5 ? -1.0 : 1.0; float2 v = float2(mod(q.x - c.x + 100.0, 200.0) - 100.0, mod(q.y - c.y + 75.0, 150.0) - 75.0); v.x *= m; v = spin(v, 0.28); float trail = max(abs(v.y + 0.8 * sin(v.x * 0.24)) - 1.15 * smoothstep(-28.0, -3.0, v.x), max(-28.0 - v.x, v.x + 2.0)); o = lay(o, float4(0.74, 0.65, 0.5, 0.0), ink(trail) * smoothstep(-30.0, -4.0, v.x));
+    float d = min(length(v - float2(3.6, 0.0)) - 1.15, cap4(v, float2(2.2, 0.1), float2(-2.6, 0.3), 1.0)); d = min(d, cap4(v, float2(-2.6, 0.3), float2(-5.4, 0.9), 0.5)); d = min(d, cap4(v, float2(1.6, 0.0), float2(3.4, 2.4), 0.5)); float spear = cap4(v, float2(-3.0, 3.0), float2(9.0, 1.6), 0.3); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(min(d, spear) - 0.7)); o = lay(o, float4(0.95, 1.0, 0.0, 0.0), ink(spear)); o = lay(o, float4(0.90, 0.0, 0.55, 0.0), ink(d)); }
+  return o;
+}
+
+// The Chateau d'If on its rock, and a three-master standing out to sea.
+float4 chateau(float2 q) {
+  float2 S = float2(128.0, 120.0); float4 o = float4(0.0);
+  float2 u = drop2(q, float2(32.0, 48.0), S); float ax = abs(u.x);
+  float tw = 99.0; float tops = 0.0; for (int j = 0; j < 3; j++) { float k = float(j); float2 v = u - float2(-14.5 + 14.8 * k, 0.0); float tall = k < 0.5 ? 30.0 : (k < 1.5 ? 23.0 : 26.0); float r = k > 0.5 && k < 1.5 ? 4.0 : 5.2; float b = max(abs(v.x) - r, max(v.y, -tall - v.y)); float cap = max(abs(v.x) - r - 1.2, abs(v.y + tall) - 1.8); cap = max(cap, -max(abs(mod(v.x + 1.5, 3.0) - 1.5) - 0.7, v.y + tall)); tw = min(tw, min(b, cap)); }
+  float wall = box(u - float2(0.0, -8.0), float2(16.0, 9.5)); float d = min(tw, wall);
+  o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.9)); o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(wall)); o = lay(o, float4(0.50 - 0.012 * u.x, 0.0, 0.0, 0.0), ink(tw));
+  float2 win = float2(mod(ax + 7.4, 14.8) - 7.4, mod(u.y + 2.0, 8.0) - 4.0); o = lay(o, float4(0.8, 0.85, 0.4, 0.0), ink(box(win, float2(0.8, 1.7))) * ink(tw + 1.6) * step(u.y, -10.0));
+  float crag = u.y - (-4.0 + 0.021 * u.x * u.x + 1.4 * sin(u.x * 0.9) + 0.8 * sin(u.x * 2.1)); float rock = max(-crag, max(u.y - 13.0, ax - 27.0)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(rock - 0.9)); o = lay(o, float4(0.30 + 0.12 * step(0.0, sin(u.x * 0.55 + u.y * 0.5)) - 0.008 * u.y, 0.0, 0.0, 0.0), ink(rock));
+  o = swell(o, u - float2(0.0, 15.0), 34.0, 3.0);
+  u = drop2(q, float2(96.0, 108.0), S); ax = abs(u.x);
+  float hull = max(u.y - 2.0, max(-u.y - 3.4 - 0.010 * u.x * u.x, abs(u.x - 0.4 * u.y) - 17.0 + 0.9 * max(u.y + 3.0, 0.0))); float mast = 99.0; float sail = 99.0;
+  for (int j = 0; j < 3; j++) { float k = float(j) - 1.0; float tall = 34.0 - 6.0 * abs(k); float2 v = u - float2(10.5 * k, 0.0); mast = min(mast, max(abs(v.x) - 0.45, max(v.y, -tall - v.y))); for (int l = 0; l < 3; l++) { float t = float(l); float hh = 3.9 - 0.55 * t; float yy = v.y + 9.5 + 8.6 * t - abs(k) * 0.6; float belly = 1.5 * (1.0 - yy * yy / 16.0); if (t > 1.5 && abs(k) > 0.5) { continue; } sail = min(sail, max(abs(yy) - hh, abs(v.x - belly * 0.7) - (4.9 - 0.8 * t + 0.10 * yy))); } }
+  float jib = max(u.x - 26.0 - 0.72 * u.y, max(15.0 - u.x, u.y + 6.0)); d = min(min(hull, mast), min(sail, jib)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.8)); o = lay(o, float4(0.45, 0.3, 0.0, 0.0), ink(mast)); o = lay(o, float4(0.66, 0.0, 0.0, 0.0), ink(min(sail, jib))); o = lay(o, float4(0.40, 0.0, 0.55, 0.0), ink(hull)); o = lay(o, float4(0.6, 0.9, 0.0, 0.0), ink(abs(u.y + 1.6) - 0.4) * ink(hull + 0.8));
+  return swell(o, u - float2(0.0, 5.0), 30.0, 3.0);
+}
+// A long valley of furrowed hills and live oaks, each ridge in front of the last.
+float4 valley(float2 q) {
+  float4 o = float4(0.0);
+  for (int j = -1; j < 5; j++) { float k = mod(float(j) + 3.0, 3.0); float y0 = float(j) * 40.0; float x = q.x * PI / 60.0; float ridge = y0 + 8.0 * sin(x + k * 2.1) + 3.0 * sin(x * 2.0 + k * 1.3 + 1.0);
+    float tx = (k < 0.5 ? 88.0 : (k < 1.5 ? 24.0 : 60.0)); float at = tx * PI / 60.0; float ty = y0 + 8.0 * sin(at + k * 2.1) + 3.0 * sin(at * 2.0 + k * 1.3 + 1.0);
+    for (int l = 0; l < 2; l++) { float m = float(l); float ex = tx + (m < 0.5 ? 0.0 : 17.0); float ea = ex * PI / 60.0; float ey = m < 0.5 ? ty : y0 + 8.0 * sin(ea + k * 2.1) + 3.0 * sin(ea * 2.0 + k * 1.3 + 1.0); float z = m < 0.5 ? 1.0 : 0.66; float2 u = float2(mod(q.x - ex + 60.0, 120.0) - 60.0, q.y - ey) / z; 
+      float crown = 99.0; for (int i = 0; i < 5; i++) { float n = float(i) - 2.0; crown = min(crown, length((u - float2(n * 4.3, -13.5 + 0.9 * n * n - 1.5 * mod(n + 2.0, 2.0))) * float2(1.0, 1.1)) - 5.0 + 0.45 * abs(n)); } crown += 0.5 * sin(u.x * 2.3) * sin(u.y * 2.1); float trunk = max(abs(u.x + 0.7 * sin(u.y * 0.4)) - 0.9 - 0.05 * max(u.y + 6.0, 0.0), max(u.y - 2.0, -u.y - 12.0));
+      o = lay(o, float4(0.05, 0.0, 0.0, 0.35), ink((min(crown, trunk) - 0.9) * z)); o = lay(o, float4(0.42, 0.25, 0.0, 0.0), ink(trunk * z)); o = lay(o, float4(0.46 - 0.018 * (u.y + 13.0) + 0.10 * sin(u.x * 1.9 + 1.0) * sin(u.y * 1.7), 0.0, 0.35, 0.0), ink(crown * z)); }
+    float dp = q.y - ridge; float fill = clamp(dp * 1.6 + 0.5, 0.0, 1.0); float tone = 0.24 * exp(-max(dp, 0.0) / 16.0) + 0.04; o = lay(o, float4(tone, 0.0, 0.0, 0.0), fill); o = lay(o, float4(0.58, 0.45, 0.0, 0.0), ink(abs(dp) - 0.45));
+    float bend = dp + 0.10 * dp * sin(x + k); if (k < 1.5) { float fu = abs(mod(bend, 5.0) - 2.5) - 0.32; o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(fu) * step(3.5, dp) * smoothstep(32.0, 14.0, dp) * 0.8); } }
+  return o;
+}
+// Windmills, or giants.
+float4 mills(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 u = drop2(q, float2(26.0 + 52.0 * float(i), 52.0 + 60.0 * float(i)), S); float m = i == 0 ? 1.0 : -1.0; float hill = max(-(u.y - 0.012 * u.x * u.x), abs(u.x) - 25.0);
+    float body = max(abs(u.x) - 6.4 - 0.10 * u.y, max(u.y - 2.0, -u.y - 24.0)); float cap = max(abs(u.x) - (7.0 * clamp((u.y + 33.0) / 9.0, 0.0, 1.0)), max(u.y + 24.0, -u.y - 33.0));
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(min(body, cap) - 0.9)); o = lay(o, float4(0.42 - 0.020 * u.x * m, 0.0, 0.0, 0.0), ink(body)); o = lay(o, float4(0.32, 0.0, 0.6, 0.0), ink(cap)); o = lay(o, float4(0.10, 0.0, 0.0, 0.2), ink(box(u - float2(0.0, -2.5), float2(1.9, 4.0)))); o = lay(o, float4(0.75, 0.85, 0.4, 0.0), ink(min(box(u - float2(-2.4, -14.0), float2(0.9, 1.3)), box(u - float2(2.4, -14.0), float2(0.9, 1.3)))));
+    float2 h = u - float2(0.0, -26.0); float2 v = spin(h, 0.38 * m); float2 w = abs(v.x) > abs(v.y) ? float2(abs(v.x), v.y * sign(v.x)) : float2(abs(v.y), -v.x * sign(v.y)); float arm = max(abs(w.y) - 0.5, w.x - 27.0); float cloth = max(abs(w.y - 2.9) - 2.4, abs(w.x - 16.5) - 10.0); float2 lat = float2(abs(mod(w.x, 4.0) - 2.0) - 0.35, abs(mod(w.y - 0.5, 2.4) - 1.2) - 0.25); float slat = max(cloth, min(lat.x, lat.y));
+    o = lay(o, float4(0.10, 0.0, 0.0, 0.25), ink(cloth - 0.4) * 0.75); o = lay(o, float4(0.60, 0.25, 0.0, 0.0), ink(min(slat, abs(cloth + 0.3) - 0.35))); o = lay(o, float4(0.62, 0.5, 0.0, 0.0), ink(arm)); o = lay(o, float4(0.7, 0.9, 0.0, 0.0), ink(length(h) - 1.6));
+    o = lay(o, float4(0.22 * smoothstep(12.0, 0.0, u.y) * smoothstep(25.0, 14.0, abs(u.x)), 0.0, 0.0, 0.0), ink(hill)); o = lay(o, float4(0.50, 0.3, 0.0, 0.0), ink(abs(u.y - 0.012 * u.x * u.x) - 0.45 * smoothstep(25.0, 10.0, abs(u.x))) * step(abs(u.x), 25.0));
+  }
+  return o;
+}
+// The Nautilus under way, and what she met.
+float4 leagues(float2 q) {
+  float2 S = float2(112.0, 120.0); float4 o = float4(0.0);
+  float2 u = drop2(q, float2(28.0, 36.0), S); float2 v = u; float h = 7.4 * pow(max(1.0 - v.x * v.x / 625.0, 0.0), 0.72); float hull = (abs(v.y) - h) * 0.85; if (abs(v.x) > 25.0) { hull = max(abs(v.x) - 25.0, abs(v.y)); } float ram = max(abs(v.y) - 0.10 * (33.0 - v.x), max(20.0 - v.x, v.x - 33.0)); float fin = max(abs(v.y) - 0.62 * (-v.x - 14.0), max(-v.x - 26.0, v.x + 16.0)); float deck = max(abs(v.x + 1.0) - 6.0 + 0.8 * (-v.y - 6.0), max(-v.y - 10.5, v.y + 5.0)); float d = min(min(hull, ram), min(fin, deck));
+  o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.9)); o = lay(o, float4(0.40, 0.55, 0.0, 0.0), ink(min(fin, min(ram, deck)))); o = lay(o, float4(0.46 - 0.028 * v.y, 0.0, 0.0, 0.0), ink(hull)); o = lay(o, float4(0.20, 0.0, 0.0, 0.0), ink(max(hull + 0.8, abs(mod(v.x + 2.5, 8.0) - 4.0) - 0.25)) * 0.8); float port = length(float2(mod(v.x + 6.0, 12.0) - 6.0, v.y)); o = lay(o, float4(0.7, 0.9, 0.0, 0.0), ink(max(port - 3.1, abs(v.x) - 16.0))); o = lay(o, float4(0.75, 0.0, 0.85, 0.0), ink(max(port - 2.1, abs(v.x) - 16.0)));
+  u = drop2(q, float2(84.0, 84.0), S); float ax = abs(u.x); float up = -u.y - 2.0; float t = clamp(up / 27.0, 0.0, 1.0); float mantle = max(ax - 6.0 * sqrt(max(sin(PI * (0.16 + 0.84 * t)), 0.0)), max(-up, up - 27.0)); float wing = max(ax - 9.5 * sin(PI * clamp((up - 15.0) / 13.0, 0.0, 1.0)), max(15.0 - up, up - 28.0)); float head = length((u - float2(0.0, 1.0)) * float2(1.0, 0.9)) - 4.9;
+  float arms = 99.0; float cups = 0.0; for (int j = 0; j < 4; j++) { float k = float(j); float len = k > 2.5 ? 44.0 : 28.0 + 3.0 * k; float y = u.y - 3.0; float c = (0.9 + 2.5 * k) + (1.2 + 2.0 * k) * y / 26.0 * 1.4 + (1.5 + 0.6 * k) * sin(y * 0.24 + k * 1.5) * smoothstep(0.0, 12.0, y); float w = 1.55 * (1.0 - 0.75 * y / len); float a = max((abs(ax - c) - w) * 0.85, max(-y, y - len)); if (k > 2.5) { a = min(a, length(float2(ax - c, (y - len) * 0.6)) - 1.9); } if (a < arms) { arms = a; cups = step(abs(mod(y, 3.0) - 1.5), 0.6) * step(abs(ax - c), 0.6); } }
+  d = min(min(mantle, wing), min(head, arms)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.8)); o = lay(o, float4(0.36 + 0.22 * cups, 0.0, 0.45, 0.0), ink(arms)); o = lay(o, float4(0.34, 0.0, 0.5, 0.0), ink(wing)); o = lay(o, float4(0.46 - 0.02 * u.x, 0.0, 0.5, 0.0), ink(min(mantle, head))); o = lay(o, float4(0.75, 0.9, 0.0, 0.0), ink(length(float2(ax - 3.0, u.y - 1.4)) - 1.5)); o = lay(o, float4(0.0, 0.0, 0.0, 0.8), ink(length(float2(ax - 3.0, u.y - 1.4)) - 0.6));
+  for (int j = 0; j < 8; j++) { float k = float(j); float2 e = float2(k < 4.0 ? 86.0 + 6.0 * sin(k * 2.4) : 26.0 + 7.0 * sin(k * 1.9), (k < 4.0 ? 8.0 : 66.0) + 9.5 * mod(k, 4.0)); float2 w = drop2(q, e, S); w.y = mod(q.y - e.y + 60.0, 120.0) - 60.0; float r = length(w); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(abs(r - 1.3 - 1.1 * mod(k, 3.0)) - 0.35)); }
+  return o;
+}
+// Bats about a crescent moon.
+float bat(float2 u, float z) {
+  u /= z; float ax = abs(u.x); float body = length(u * float2(1.0, 0.42) - float2(0.0, 0.2)) - 2.4; float ears = max(abs(ax - 1.5) - 0.42 * (u.y + 11.0), max(-u.y - 11.0, u.y + 5.0)); 
+  float top = -5.0 - 5.2 * sin(clamp(ax / 24.0, 0.0, 1.0) * PI * 0.80) + 0.4 * max(ax - 16.0, 0.0); float s = ax / 8.0; float low = 4.6 - 0.26 * ax - 4.2 * (1.0 - pow(abs(fract(s) * 2.0 - 1.0), 1.8)) * 0.85; float wing = max(max(top - u.y, u.y - low), ax - 24.0) * 0.8; return min(min(body, ears), wing) * z;
+}
+float4 bats(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 c = float2(26.0 + 52.0 * float(i), 30.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); float d = bat(u, 0.94); float ax = abs(u.x) / 0.94;
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.9)); o = lay(o, float4(0.34 + 0.10 * step(0.5, fract(ax / 16.0)) - 0.006 * u.y, 0.0, 0.0, 0.0), ink(d)); float bone = min(abs(fract(ax / 8.0 + 0.5) - 0.5) * 8.0, 9.0) - 0.28; o = lay(o, float4(0.60, 0.0, 0.0, 0.0), ink(max(max(bone, 4.0 - ax), d + 0.6)) * 0.8); o = lay(o, float4(0.48, 0.0, 0.0, 0.0), ink(length(u * float2(1.0, 0.42) - float2(0.0, 0.2)) - 1.9)); o = lay(o, float4(0.7, 0.0, 1.0, 0.0), ink(length(float2(abs(u.x) - 0.95, u.y + 3.4)) - 0.55));
+    float2 w = wrap(q, c + float2(0.0, 58.0), S); float moon = max(length(w) - 8.0, 6.9 - length(w - float2(3.6, -1.6))); o = lay(o, float4(0.6, 0.8, 0.0, 0.0), ink(moon)); 
+    float2 l = wrap(q, c + float2(-19.0, 28.0), S); d = bat(spin(l, 0.22), 0.30); float2 r = wrap(q, c + float2(20.0, 33.0), S); d = min(d, bat(spin(r, -0.25), 0.24)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(d)); }
+  return o;
+}
+
+float heart(float2 u, float r) {
+  float2 q = float2(abs(u.x), r - u.y) * 0.56 / r; float2 e = q - float2(0.25, 0.75); if (q.x + q.y > 1.0) { return (length(e) - 0.35355) / 0.56 * r; }
+  float2 f = q - 0.5 * max(q.x + q.y, 0.0); float2 g = q - float2(0.0, 1.0); return sqrt(min(dot(g, g), dot(f, f))) * sign(q.x - q.y) / 0.56 * r;
+}
+// Carl's boxers.
+float4 hearts(float2 q) {
+  float4 o = float4(0.0); for (int i = 0; i < 4; i++) { float k = float(i); float2 c = float2(15.0 + 30.0 * mod(k, 2.0), 15.0 + 30.0 * floor(k / 2.0)); bool big = i == 0 || i == 3; float2 u = spin(wrap(q, c, float2(60.0)), big ? 0.16 * (i == 0 ? 1.0 : -1.0) : 0.35 * (i == 1 ? -1.0 : 1.0)); float r = big ? 8.4 : 4.6; float d = heart(u, r);
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.3), ink(d - 0.8)); o = lay(o, float4(0.52 - 0.012 * (u.x + u.y), 0.0, 0.95, 0.0), ink(d)); o = lay(o, float4(0.75, 0.0, 0.5, 0.0), ink(length((u - float2(-0.48, -0.42) * r) * float2(1.0, 1.4)) - 0.13 * r) * 0.7); }
+  return o;
+}
+// Princess Donut, sitting for her portrait, and her paw prints.
+float4 donuts(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 c = float2(26.0 + 52.0 * float(i), 34.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); float ax = abs(u.x); float an = atan(ax, u.y); float r = length(u * float2(0.92, 1.0));
+    float face = r - 15.0 - 1.4 * abs(sin(an * 6.0)) - 2.6 * smoothstep(0.4, 1.0, an) * smoothstep(1.9, 1.2, an); float2 e = spin(float2(ax - 9.5, u.y + 7.5), -0.95); float ear = max(abs(e.y) - 5.4 * (1.0 - e.x / 14.0), max(-e.x, e.x - 14.0)); float d = min(face, ear);
+    float base = -11.0 + 0.030 * u.x * u.x; float zig = 1.0 - abs(fract(u.x / 5.6 + 0.5) - 0.5) * 2.0; float tia = max(max(u.y - base, base - 2.4 - (8.6 - 0.55 * ax) * zig * zig - u.y), ax - 9.5);
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(min(d, tia) - 0.9)); o = lay(o, float4(0.05, 0.0, 0.0, 0.2), ink(min(face, ear) - 0.7)); o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(ear)); o = lay(o, float4(0.2, 0.0, 0.5, 0.0), ink(ear + 1.8)); o = lay(o, float4(u.x < 1.2 * sin(u.y * 0.7) ? 0.26 : 0.46, 0.0, 0.0, 0.0), ink(face)); 
+    float patch1 = min(length((u - float2(8.5, 1.0)) * float2(1.0, 0.8)) - 4.6, length(u - float2(-4.0, -8.5)) - 3.2); o = lay(o, float4(u.x > 0.0 ? 0.28 : 0.46, 0.0, 0.0, 0.0), ink(max(patch1, face + 0.5))); o = lay(o, float4(0.66, 0.0, 0.0, 0.0), ink(min(length(float2(ax - 3.0, u.y - 7.2)) - 3.9, max(ax - 1.5, abs(u.y - 1.0) - 5.0))));
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(length(float2(ax - 6.6, u.y - 0.4)) - 4.1)); o = lay(o, float4(0.72, 0.85, 0.0, 0.0), ink(length(float2(ax - 6.6, u.y - 0.4)) - 3.4)); o = lay(o, float4(0.0, 0.0, 0.0, 0.8), ink((length(float2((ax - 6.6) * 2.4, u.y - 0.4)) - 2.6) * 0.6)); o = lay(o, float4(0.35, 0.0, 0.8, 0.1), ink(length(float2(u.x, (u.y - 4.6) * 1.3)) - 1.5)); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(abs(length(float2(ax - 2.0, u.y - 7.4)) - 2.0) - 0.3) * step(7.6, u.y));
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(tia - 0.7)); o = lay(o, float4(0.70, 0.95, 0.0, 0.0), ink(tia)); o = lay(o, float4(0.65, 0.0, 1.0, 0.0), ink(length(u - float2(0.0, -14.2)) - 1.7));
+    for (int j = 0; j < 2; j++) { float m = float(j) * 2.0 - 1.0; float2 w = spin(wrap(q, c + float2(5.0 * m, 60.0 + 9.0 * m), S), 0.28); float pad = min(length((w - float2(0.0, 1.4)) * float2(0.85, 1.0)) - 2.3, min(length(float2(abs(w.x) - 1.4, w.y + 2.8)) - 1.15, length(float2(abs(w.x) - 3.7, w.y + 0.9)) - 1.05)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(pad)); } }
+  return o;
+}
+// Loot boxes, each with a star to come.
+float4 boxes(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float2 c = float2(26.0 + 52.0 * float(i), 40.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); float ax = abs(u.x); float body = box(u - float2(0.0, 5.0), float2(14.0, 7.5)); float lid = max(length(float2(u.x, (u.y + 2.5) * 1.55)) - 14.8, u.y + 2.5); lid = max(lid, ax - 14.0); float d = min(body, lid);
+    float2 w = u - float2(0.0, -7.0); float an = atan(w.x, -w.y); float ray = abs(mod(an + 0.2618, 0.5236) - 0.2618) * length(w) - 0.9; o = lay(o, float4(0.34, 0.25, 0.0, 0.0), ink(max(ray, abs(length(w) - 18.5) - 4.5)) * step(abs(an), 1.35));
+    o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(d - 0.9)); o = lay(o, float4(0.36 - 0.010 * u.x, 0.0, i == 0 ? 0.75 : 0.0, 0.0), ink(d)); o = lay(o, float4(0.62, 0.85, 0.0, 0.0), ink(max(d, min(abs(u.y + 2.5) - 1.0, min(abs(ax - 9.0) - 1.1, abs(d + 0.7) - 0.7))))); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(length(u - float2(0.0, -1.0)) - 4.0)); o = lay(o, float4(0.72, 0.95, 0.0, 0.0), ink(length(u - float2(0.0, -1.0)) - 3.2)); o = lay(o, float4(0.0, 0.0, 0.0, 0.7), ink(min(length(u - float2(0.0, -1.7)) - 1.0, box(u - float2(0.0, -0.2), float2(0.45, 1.5)))));
+    float2 z = wrap(q, c + float2(0.0, 60.0), S); float sa = atan(z.x, -z.y); float st = abs(mod(sa + 0.62832, 1.25664) - 0.62832); float2 g = length(z) * float2(sin(st), cos(st)); float str = (g.x * 0.951 + g.y * 0.309 * 1.9 - 3.1) * 0.8; o = lay(o, float4(0.50, 0.45, 0.0, 0.0), ink(str)); }
+  return o;
+}
+// A limb from a to b.
+float limb(float2 q, float2 a, float2 b, float r) { float2 e = b - a; return length(q - a - e * clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0)) - r; }
+float oval(float2 q, float2 r) { float f = length(q / r); return f < 0.05 ? -min(r.x, r.y) : f * (f - 1.0) / length(q / (r * r)); }
+const float4 SHADE = float4(0.05, 0.0, 0.0, 0.4);
+// Something looking back, out of its coils (Lovecraft), and a five-pointed stone.
+float4 deeps(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = float(i) * 2.0 - 1.0; float2 c = float2(26.0 + 52.0 * float(i), 32.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); float r = length(u); 
+    float st = 0.785398; float arms = 99.0; float cups = 0.0; for (int j = 0; j < 8; j++) { float k = float(j); float len = mod(k, 2.0) < 0.5 ? 28.0 : 22.0; float2 v = spin(u, k * st + 0.2); float t = clamp((v.x - 8.0) / (len - 8.0), 0.0, 1.0); float mid = sg * (4.6 * sin(t * 4.2) * t + 1.5 * sin(t * 9.0) * (1.0 - t)); float w = 2.9 * (1.0 - 0.80 * t); float a = max(abs(v.y - mid) - w, max(7.0 - v.x, v.x - len)) * 0.86; if (a < arms) { arms = a; cups = step(abs(mod(v.x, 3.2) - 1.6), 0.7) * step(abs(v.y - mid - 0.4 * w), 0.7); } }
+    o = lay(o, SHADE, ink(arms - 0.8)); o = lay(o, float4(0.42 + 0.24 * cups, 0.0, 0.5, 0.0), ink(arms)); o = lay(o, SHADE, ink(r - 10.4)); o = lay(o, float4(0.36, 0.0, 0.5, 0.0), ink(r - 9.6));
+    float lid = max(length(u - float2(0.0, 5.0)) - 10.0, length(u + float2(0.0, 5.0)) - 10.0); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(lid - 0.9)); o = lay(o, float4(0.74, 0.0, 0.0, 0.0), ink(lid)); o = lay(o, float4(0.66, 0.95, 0.0, 0.0), ink(max(lid + 0.3, r - 4.2))); o = lay(o, float4(0.0, 0.0, 0.0, 0.9), ink(max(lid + 0.4, (length(u * float2(3.0, 1.0)) - 3.9) * 0.5)));
+    float2 z = wrap(q, c + float2(0.0, 60.0), S); float sa = atan(z.x, -z.y); float s5 = abs(mod(sa + 0.62832, 1.25664) - 0.62832); float2 g = length(z) * float2(sin(s5), cos(s5)); float str = (g.x * 0.951 + g.y * 0.587 - 4.6) * 0.8; o = lay(o, float4(0.05, 0.0, 0.0, 0.3), ink(str - 0.8)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(str)); o = lay(o, float4(0.62, 0.7, 0.0, 0.0), ink(length(z) - 1.3)); }
+  return o;
+}
+// Ravens (Poe), and the pendulum coming down between them.
+float4 ravens(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = i == 0 ? 1.0 : -1.0; float2 c = float2(26.0 + 52.0 * float(i), 30.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); u.x *= sg;
+    float bough = min(limb(u, float2(-22.0, 17.0), float2(0.0, 14.5), 1.3), min(limb(u, float2(0.0, 14.5), float2(21.0, 17.5), 1.0), min(limb(u, float2(9.0, 15.6), float2(17.0, 10.5), 0.7), limb(u, float2(-13.0, 16.0), float2(-20.0, 23.0), 0.8)))); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(bough));
+    float body = oval(spin(u - float2(0.0, 1.0), -0.80), float2(13.5, 7.0)); float hd = length(u - float2(8.4, -10.4)) - 5.7; float neck = limb(u, float2(4.0, -4.0), float2(8.0, -9.0), 5.0); float2 bk = spin(u - float2(12.0, -10.6), 0.16); float beak = leaf(bk, 11.0, 2.5, 0.55); float tail = leaf(spin(u - float2(-5.0, 6.0), 2.30), 19.0, 3.8, 0.75); float legs = min(limb(u, float2(1.0, 8.0), float2(1.4, 14.0), 0.6), limb(u, float2(4.4, 6.5), float2(5.2, 14.0), 0.6));
+    float bird = min(min(body, neck), min(hd, tail)); o = lay(o, SHADE, ink(min(bird, beak) - 0.9)); o = lay(o, float4(0.5, 0.5, 0.0, 0.0), ink(legs)); o = lay(o, float4(0.62, 0.7, 0.0, 0.0), ink(beak)); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(max(beak + 0.4, abs(bk.y) - 0.25))); o = lay(o, float4(0.30, 0.0, 0.0, 0.0), ink(tail)); o = lay(o, float4(0.40 - 0.006 * u.y, 0.0, 0.0, 0.0), ink(min(min(body, neck), hd)));
+    float2 w = spin(u - float2(5.0, -4.0), 2.42); float wing = leaf(w, 22.0, 5.6, 0.75); o = lay(o, float4(0.10, 0.0, 0.0, 0.3), ink(wing - 0.6)); o = lay(o, float4(0.50, 0.0, 0.0, 0.0), ink(wing)); o = lay(o, float4(0.20, 0.0, 0.0, 0.0), ink(max(wing + 0.5, abs(mod(w.x + 0.12 * w.y * w.y, 4.4) - 2.2) - 0.35))); o = lay(o, float4(0.75, 0.0, 1.0, 0.0), ink(length(u - float2(9.8, -11.6)) - 1.25));
+    float2 z = wrap(q, c + float2(0.0, 58.0), S); z = spin(z - float2(0.0, -24.0), 0.13 * sg); float rod = max(abs(z.x) - 0.45, max(-z.y, z.y - 33.0)); float blade = max(length(z - float2(0.0, 28.0)) - 11.0, 9.6 - length(z - float2(0.0, 24.4))); o = lay(o, float4(0.48, 0.5, 0.0, 0.0), ink(rod)); o = lay(o, SHADE, ink(blade - 0.7)); o = lay(o, float4(0.62, 0.8, 0.0, 0.0), ink(blade)); o = lay(o, float4(0.55, 0.0, 0.9, 0.0), ink(length(z - float2(0.0, 32.8)) - 1.7)); o = lay(o, float4(0.5, 0.6, 0.0, 0.0), ink(length(z) - 1.4)); }
+  return o;
+}
+// The wooden horse (Homer), and a jar of the kind that tells the story.
+float4 troy(float2 q) {
+  float2 S = float2(120.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = i == 0 ? 1.0 : -1.0; float2 c = float2(30.0 + 60.0 * float(i), 32.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); u.x *= sg;
+    float body = oval(u - float2(-2.0, -1.0), float2(14.5, 7.4)); float legs = min(min(limb(u, float2(-12.5, 0.0), float2(-13.5, 14.0), 1.9), limb(u, float2(-8.0, 2.0), float2(-7.0, 14.0), 1.9)), min(limb(u, float2(5.0, 2.0), float2(4.4, 14.0), 1.9), limb(u, float2(9.6, 0.0), float2(11.0, 14.0), 1.9))); float neck = max(limb(u, float2(6.0, -3.0), float2(13.0, -17.0), 5.0), -20.0 - u.y); float hd = min(limb(u, float2(13.4, -18.0), float2(20.5, -12.6), 3.0), leaf(spin(u - float2(12.0, -20.0), -1.45), 6.5, 1.6, 0.8)); float tail = limb(u, float2(-15.6, -4.0), float2(-20.0, 7.0), 1.7);
+    float base = box(u - float2(-1.0, 15.6), float2(19.0, 1.5)); float d = min(min(body, legs), min(min(neck, hd), tail)); float2 wh = float2(abs(u.x + 1.0) - 13.0, u.y - 20.0); o = lay(o, SHADE, ink(min(min(d, base), length(wh) - 4.4) - 0.9));
+    o = lay(o, float4(0.34, 0.0, 0.0, 0.0), ink(min(legs, tail))); o = lay(o, float4(0.46 - 0.010 * u.y, 0.0, 0.0, 0.0), ink(min(body, min(neck, hd)))); float mane = max(abs(length(u - float2(24.0, 2.0)) - 25.2) - 1.7, max(u.y + 6.0, max(-22.5 - u.y, u.x - 11.5))); o = lay(o, float4(0.60, 0.8, 0.0, 0.0), ink(mane));
+    o = lay(o, float4(0.18, 0.0, 0.0, 0.0), ink(max(min(body, neck) + 0.6, min(abs(mod(u.y + 0.5, 4.4) - 2.2), abs(u.x + 2.0 + 6.0 * step(0.0, sin(u.y * 0.714 + 0.6)) ) ) - 0.28)) * 0.85); o = lay(o, float4(0.05, 0.0, 0.0, 0.5), ink(abs(box(u - float2(-3.0, -1.0), float2(3.4, 3.0))) - 0.4)); o = lay(o, float4(0.0, 0.0, 0.0, 0.8), ink(length(u - float2(14.6, -17.4)) - 0.8));
+    o = lay(o, float4(0.52, 0.0, 0.8, 0.0), ink(base)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(length(wh) - 4.2)); o = lay(o, float4(0.64, 0.85, 0.0, 0.0), ink(min(abs(length(wh) - 3.7) - 0.6, max(min(abs(wh.x), abs(wh.y)) - 0.4, length(wh) - 3.6))));
+    float2 z = wrap(q, c + float2(0.0, 60.0), S); float zx = abs(z.x); float jar = zx - 8.6 * sqrt(max(1.0 - (z.y + 1.0) * (z.y + 1.0) / 170.0, 0.0)) * (z.y > -1.0 ? 1.0 - 0.0035 * (z.y + 1.0) * (z.y + 1.0) : 1.0); jar = max(jar * 0.85, abs(z.y) - 11.4); float lip = min(box(z - float2(0.0, -13.6), float2(3.0, 3.4)), min(box(z - float2(0.0, -17.0), float2(5.4, 1.2)), box(z - float2(0.0, 12.8), float2(4.6, 1.5)))); float ears = max(abs(length(float2(zx - 6.0, z.y + 11.0)) - 4.3) - 0.8, -(zx - 3.4)); d = min(min(jar, lip), ears);
+    o = lay(o, SHADE, ink(d - 0.8)); o = lay(o, float4(0.40, 0.0, 0.85, 0.0), ink(d)); float key = min(abs(z.y + 6.4) - 0.4, abs(z.y - 4.8) - 0.4); o = lay(o, float4(0.68, 0.9, 0.0, 0.0), ink(max(jar + 0.6, key))); float2 kq = float2(mod(z.x + 2.0, 4.0) - 2.0, z.y + 0.8); float hook = min(box(kq - float2(-1.4, 0.0), float2(0.35, 3.0)), min(box(kq - float2(0.0, -2.7), float2(1.4, 0.35)), min(box(kq - float2(1.2, -1.0), float2(0.35, 1.9)), box(kq - float2(0.0, 2.9), float2(2.0, 0.35))))); o = lay(o, float4(0.68, 0.9, 0.0, 0.0), ink(max(jar + 0.9, hook))); }
+  return o;
+}
+// A deerstalker and a pipe, a glass, and somebody's footprints.
+float4 sleuth(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = i == 0 ? 1.0 : -1.0; float2 c = float2(26.0 + 52.0 * float(i), 26.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); u.x *= sg;
+    float crown = max(oval(u - float2(0.0, 0.0), float2(12.6, 12.0)), u.y - 1.0); float peaks = min(leaf(spin(u - float2(6.0, 0.0), 0.34), 16.0, 3.0, 0.7), leaf(spin(u - float2(-6.0, 0.0), 2.80), 16.0, 3.0, 0.7)); float d = min(crown, peaks); o = lay(o, SHADE, ink(d - 0.9)); o = lay(o, float4(0.44, 0.0, 0.0, 0.0), ink(crown)); float2 ck = abs(mod(spin(u, 0.785), 4.6) - 2.3); o = lay(o, float4(0.30, 0.0, 0.6, 0.0), ink(max(crown + 0.4, min(ck.x, ck.y) - 0.5)) * 0.8); o = lay(o, float4(0.36, 0.0, 0.5, 0.0), ink(peaks)); float flap = max(length(u - float2(0.0, -4.0)) - 7.4, -(length(u - float2(0.0, 5.0)) - 7.2)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(flap - 0.6)); o = lay(o, float4(0.52, 0.0, 0.3, 0.0), ink(flap)); o = lay(o, float4(0.64, 0.8, 0.0, 0.0), ink(min(length(float2(abs(u.x) - 1.9, u.y + 11.6) * float2(1.0, 1.3)) - 1.7, length(u - float2(0.0, -11.6)) - 1.0)));
+    float2 p1 = u - float2(2.0, 16.0); float bowl = max(box(p1 - float2(10.0, 0.0), float2(4.2 - 0.10 * (p1.y + 5.0), 5.4)), length(p1 - float2(10.0, -2.0)) - 8.2); float stem = min(limb(p1, float2(-14.0, -3.0), float2(-6.0, -1.0), 0.95), min(limb(p1, float2(-6.0, -1.0), float2(2.0, 4.4), 1.2), limb(p1, float2(2.0, 4.4), float2(9.0, 4.0), 1.7))); d = min(bowl, stem); o = lay(o, SHADE, ink(d - 0.8)); o = lay(o, float4(0.40 - 0.015 * p1.y, 0.0, 0.7, 0.0), ink(d)); o = lay(o, float4(0.66, 0.9, 0.0, 0.0), ink(max(d, min(abs(p1.y + 4.6) - 0.7, 9.0) + step(p1.x, 4.0) * 9.0)));
+    float2 z = wrap(q, c + float2(-3.0, 60.0), S); z = spin(z, 0.78 * sg); float gr = length(z - float2(-4.0, 0.0)); float hd = max(abs(z.y) - 1.5 - 0.05 * (z.x - 8.0), max(7.0 - z.x, z.x - 22.0)); o = lay(o, SHADE, ink(min(gr - 11.4, hd) - 0.9)); o = lay(o, float4(0.36, 0.0, 0.8, 0.0), ink(hd)); o = lay(o, float4(0.20, 0.0, 0.0, 0.0), ink(gr - 9.6)); o = lay(o, float4(0.66, 0.95, 0.0, 0.0), ink(abs(gr - 10.4) - 1.0)); float2 e = z - float2(-4.0, 0.0); o = lay(o, float4(0.48, 0.0, 0.0, 0.0), ink(max(abs(length(e) - 7.0) - 0.5, max(e.x + 1.0, e.y * sg + 1.0))));
+    float2 f = spin(e, -0.78 * sg - 0.3); float shoe = min(oval(f - float2(0.0, -1.8), float2(2.0, 3.0)), oval(f - float2(0.0, 3.6), float2(1.5, 1.6))); o = lay(o, float4(0.56, 0.0, 0.0, 0.0), ink(shoe)); 
+    for (int j = 0; j < 2; j++) { float k = float(j); f = spin(wrap(q, c + float2((23.0 + 6.0 * k), 24.0 - 12.0 * k), S), 0.4); shoe = min(oval(f - float2(0.0, -1.8), float2(2.0, 3.0)), oval(f - float2(0.0, 3.6), float2(1.5, 1.6))); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(shoe)); } }
+  return o;
+}
+// An island with something under it, a compass, and the way there.
+float4 chart(float2 q) {
+  float2 S = float2(112.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = i == 0 ? 1.0 : -1.0; float2 c = float2(28.0 + 56.0 * float(i), 34.0 + 60.0 * float(i)); 
+    float2 t = wrap(q, c + float2(28.0 * 1.0, 29.0), S); float path = abs(t.y - 9.0 * sg * sin(t.x * 0.13)) * 0.7; o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(max(path - 0.7, max(abs(mod(t.x, 5.0) - 2.5) - 1.5, abs(t.x) - 13.0))));
+    float2 u = wrap(q, c, S); u.x *= sg; float isle = max(oval(u - float2(0.0, 13.0), float2(21.0, 9.5)), u.y - 13.0); o = lay(o, SHADE, ink(isle - 0.9)); o = lay(o, float4(0.52, 0.0, 0.0, 0.0), ink(isle)); 
+    for (int j = 0; j < 2; j++) { float k = float(j); float2 top = j == 0 ? float2(-3.0, -15.0) : float2(9.0, -6.0); float2 ft = j == 0 ? float2(-8.0, 6.0) : float2(5.0, 6.0); float x0 = mix(ft.x, top.x, clamp((ft.y - u.y) / (ft.y - top.y), 0.0, 1.0)); x0 += (j == 0 ? -2.0 : 1.2) * sin(clamp((ft.y - u.y) / (ft.y - top.y), 0.0, 1.0) * PI); float tr = max(abs(u.x - x0) - 1.25, max(top.y - u.y, u.y - ft.y)); o = lay(o, SHADE, ink(tr - 0.7)); o = lay(o, float4(0.36 + 0.14 * step(0.0, sin(u.y * 2.1)), 0.0, 0.0, 0.0), ink(tr)); float fr = 99.0; for (int l = 0; l < 6; l++) { float2 v = spin(u - top, -0.15 - 0.56 * float(l) + (l > 4 ? -0.35 : 0.0)); v.y -= (l < 3 ? 1.0 : -1.0) * 0.040 * v.x * v.x; fr = min(fr, leaf(v, j == 0 ? 13.0 : 10.0, 2.2, 0.8)); } o = lay(o, SHADE, ink(fr - 0.7)); o = lay(o, float4(0.46, 0.0, 0.75, 0.0), ink(fr)); o = lay(o, float4(0.6, 0.6, 0.0, 0.0), ink(min(length(u - top - float2(1.6, 1.8)) - 1.3, length(u - top - float2(-1.4, 2.0)) - 1.3))); }
+    float2 x = u - float2(14.0, 8.6); x = float2(x.x + x.y, x.x - x.y) * 0.7071; float cross1 = max(min(abs(x.x), abs(x.y)) - 0.9, max(abs(x.x), abs(x.y)) - 4.2); o = lay(o, float4(0.62, 0.0, 1.0, 0.0), ink(cross1)); o = swell(o, u - float2(0.0, 17.0), 25.0, 2.0);
+    float2 z = wrap(q, c + float2(0.0, 60.0), S); float r = length(z); float an = atan(z.x, -z.y); float s4 = mod(an + 0.785398, 1.570796) - 0.785398; float2 g = r * float2(abs(sin(s4)), cos(s4)); float pt = (g.x * 4.2 + g.y - 15.5) * 0.232; float s8 = mod(an, 1.570796) - 0.785398; float2 g8 = r * float2(abs(sin(s8)), cos(s8)); float pt8 = (g8.x * 2.9 + g8.y - 9.4) * 0.326; o = lay(o, float4(0.46, 0.4, 0.0, 0.0), ink(abs(r - 11.2) - 0.45)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(min(pt, pt8) - 0.7)); o = lay(o, float4(0.40, 0.0, 0.6, 0.0), ink(pt8)); o = lay(o, float4(s4 > 0.0 ? 0.70 : 0.44, s4 > 0.0 ? 0.9 : 0.5, 0.0, 0.0), ink(pt)); o = lay(o, float4(0.6, 0.0, 0.9, 0.0), ink(r - 1.6)); }
+  return o;
+}
+// A magic lamp, and a carpet going by under the moon.
+float4 nights(float2 q) {
+  float2 S = float2(104.0, 120.0); float4 o = float4(0.0);
+  for (int i = 0; i < 2; i++) { float sg = i == 0 ? 1.0 : -1.0; float2 c = float2(26.0 + 52.0 * float(i), 36.0 + 60.0 * float(i)); float2 u = wrap(q, c, S); u.x *= sg;
+    float bowl = max(oval(u, float2(12.5, 7.6)), -3.4 - u.y); float2 sp = u - float2(8.0, 1.0); float t = clamp(sp.x / 13.0, 0.0, 1.0); float spout = max(abs(sp.y + 9.5 * t * t) - (3.6 - 2.2 * t), max(-sp.x, sp.x - 13.0)) * 0.8; float lid = min(max(oval(u - float2(0.0, -3.4), float2(7.0, 5.0)), u.y + 3.4), length(u - float2(0.0, -9.6)) - 1.7); float foot = max(abs(u.x) - 2.2 - 0.9 * max(u.y - 8.0, 0.0), max(6.0 - u.y, u.y - 11.6)); float hand = max(abs(length((u - float2(-13.6, -1.0)) * float2(0.86, 1.0)) - 5.0) - 1.1, u.x + 9.4); float d = min(min(bowl, spout), min(min(lid, foot), hand));
+    o = lay(o, SHADE, ink(d - 0.9)); o = lay(o, float4(0.58 - 0.02 * u.y, 0.85, 0.0, 0.0), ink(d)); o = lay(o, float4(0.05, 0.0, 0.0, 0.4), ink(max(bowl, abs(u.y + 3.1) - 0.35))); float dm = (abs(mod(u.x + 2.6, 5.2) - 2.6) + abs(u.y - 1.4) - 1.9) * 0.7; o = lay(o, float4(0.45, 0.0, 1.0, 0.0), ink(max(dm, abs(u.x) - 8.0)));
+    float up = -u.y - 9.5; float sway = 21.0 - 1.0 + 5.5 * sin(up * 0.20) * smoothstep(0.0, 8.0, up) - 0.30 * up; float fume = (abs(u.x - sway) - (0.8 + 0.12 * up) * (1.0 - smoothstep(20.0, 27.0, up))) * 0.75; fume = max(fume, max(-up, up - 27.0)); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(fume)); o = lay(o, float4(0.05, 0.0, 0.0, 0.0), ink(max(fume + 1.0, abs(u.x - sway - 0.4) - 0.25)) * 0.8);
+    float2 z = wrap(q, c + float2(0.0, 57.0), S); z.x *= sg; float2 k = float2(z.x + 0.55 * z.y, z.y - 1.6 * sin(z.x * 0.24)); float rug = box(k, float2(14.5, 5.6)); float fr = max(abs(abs(k.x) - 16.4) - 1.9, max(abs(k.y) - 5.4, abs(mod(k.y, 2.0) - 1.0) - 0.42)); o = lay(o, SHADE, ink(rug - 0.9)); o = lay(o, float4(0.60, 0.7, 0.0, 0.0), ink(fr)); o = lay(o, float4(0.42, 0.0, 0.95, 0.0), ink(rug)); o = lay(o, float4(0.62, 0.8, 0.0, 0.0), ink(abs(rug + 1.7) - 0.4)); o = lay(o, float4(0.62, 0.3, 0.0, 0.0), ink((abs(mod(k.x + 3.8, 7.6) - 3.8) + abs(k.y) * 1.1 - 2.5) * 0.7) * step(abs(k.x), 11.4));
+    float2 w = wrap(q, c + float2(-5.0 * sg, 34.0), S); w.x *= sg; float moon = max(length(w) - 5.2, 4.5 - length(w - float2(2.4, -1.0))); o = lay(o, float4(0.62, 0.85, 0.0, 0.0), ink(moon)); for (int j = 0; j < 3; j++) { float v = float(j); w = wrap(q, c + float2((v < 0.5 ? 13.0 : (v < 1.5 ? -19.0 : 19.0)) * sg, v < 0.5 ? 31.0 : (v < 1.5 ? 43.0 : 74.0)), S); o = lay(o, float4(0.50, 0.4, 0.0, 0.0), ink((sqrt(abs(w.x) + 0.02) + sqrt(abs(w.y) + 0.02) - 1.6) * 1.2)); } }
+  return o;
+}
+
+// ---- Papers that aren't spots on a ground: scenes, weaves, bands and lines. Each repeats over its own S.
+float pn(float2 q, float2 n, float2 S) { float2 g = q / S * n; float2 c = floor(g); float2 f = fract(g); f = f * f * (3.0 - 2.0 * f); float2 a = mod(c, n); float2 b = mod(c + 1.0, n);
+  return mix(mix(hash(a + 7.0), hash(float2(b.x, a.y) + 7.0), f.x), mix(hash(float2(a.x, b.y) + 7.0), hash(b + 7.0), f.x), f.y); }
+float near(float x, float gap) { return abs(mod(x + gap * 0.5, gap) - gap * 0.5); }
+const float TAU = 6.28318531;
+// Rollers, one behind another.
+float4 rollers(float2 q) {
+  float2 S = float2(120.0, 120.0); q = mod(q, S); float4 o = float4(0.0); float dep = 99.0; float row = 0.0; float xx = 0.0;
+  for (int j = -1; j < 8; j++) { float r = float(j); float x = q.x / 40.0 + 0.5 * mod(r + 2.0, 2.0) + 0.10 * sin(TAU * q.x / 120.0); float cusp = 1.0 - pow(abs(sin(PI * x)), 0.62); float y = r * 20.0 + 6.0 - 13.0 * cusp + 2.0 * sin(TAU * q.x / 120.0 + r * 1.0472 * 2.0); float d = q.y - y; if (d > 0.0) { dep = d * (0.55 + 0.45 * abs(sin(PI * x))); row = mod(r + 6.0, 6.0); xx = x; } }
+  float t = mod(row, 2.0) < 0.5 ? 0.17 : 0.28; o.x = t * (1.0 - 0.028 * min(dep, 24.0)); 
+  for (int j = 0; j < 4; j++) { float k = float(j); o = lay(o, float4(0.46 - 0.07 * k, 0.0, 0.0, 0.0), ink(abs(dep - 4.6 - 3.7 * k) - 0.55 + 0.08 * k)); }
+  o = lay(o, float4(0.62, 0.75, 0.0, 0.0), ink(abs(dep - 1.0) - 0.75)); return lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(abs(dep) - 0.35));
+}
+// A birch wood, some of it a long way off.
+float4 birches(float2 q) {
+  float2 S = float2(128.0, 120.0); q = mod(q, S); float4 o = float4(0.05 * pn(q, float2(8.0, 3.0), S), 0.0, 0.0, 0.0);
+  for (int j = 0; j < 7; j++) { float k = float(j); float x0 = 9.0 + 18.29 * k + 5.0 * hash(float2(k, 3.0)); float x = mod(q.x - x0 - 1.6 * sin(TAU * q.y / 120.0 + k * 2.0) + 64.0, 128.0) - 64.0; float w = 1.3 + 0.9 * hash(float2(k, 5.0)); o = lay(o, float4(0.15, 0.0, 0.0, 0.0), ink(abs(x) - w)); }
+  for (int j = 0; j < 4; j++) { float k = float(j); float x0 = k < 0.5 ? 14.0 : (k < 1.5 ? 45.0 : (k < 2.5 ? 76.0 : 109.0)); float w = k < 0.5 ? 6.4 : (k < 1.5 ? 4.2 : (k < 2.5 ? 7.4 : 4.8)); float sway = 2.2 * sin(TAU * q.y / 120.0 + k * 1.9); float x = mod(q.x - x0 - sway + 64.0, 128.0) - 64.0;
+    for (int l = 0; l < 2; l++) { float m = float(l); float sg = mod(k + m, 2.0) < 0.5 ? 1.0 : -1.0; float y0 = mod(23.0 + 47.0 * k + 58.0 * m, 120.0); float2 u = float2(x * sg, mod(q.y - y0 + 60.0, 120.0) - 60.0); float bough = max(abs(u.y + 0.85 * u.x + 0.012 * u.x * u.x) - (1.7 - 0.055 * u.x), max(-u.x, u.x - 20.0)) * 0.72; o = lay(o, float4(0.05, 0.0, 0.0, 0.3), ink(bough - 0.6)); o = lay(o, float4(0.38, 0.0, 0.0, 0.0), ink(bough)); for (int n = 0; n < 4; n++) { float g = 9.0 + 3.6 * float(n); float2 v = spin(u - float2(g, -0.85 * g - 0.012 * g * g), (mod(float(n), 2.0) < 0.5 ? 0.5 : -1.9)); o = lay(o, float4(0.50, mod(k + float(n), 2.0) < 0.5 ? 0.75 : 0.0, mod(k + float(n), 2.0) < 0.5 ? 0.0 : 0.7, 0.0), ink(leaf(v, 6.4, 1.7, 0.7))); } }
+    float d = abs(x) - w; o = lay(o, float4(0.05, 0.0, 0.0, 0.45), ink(d - 0.8)); o = lay(o, float4(0.50 - 0.13 * smoothstep(0.0, w, x) - 0.05 * smoothstep(0.4 * w, w, -x), 0.0, 0.0, 0.0), ink(d));
+    for (int l = 0; l < 13; l++) { float m = float(l); float h = hash(float2(k * 7.0 + 1.0, m)); float y = mod(q.y - (m + h * 0.7) * 9.23 + 60.0, 120.0) - 60.0; float side = hash(float2(m, k + 9.0)) < 0.5 ? -1.0 : 1.0; float len = w * (0.5 + 0.9 * hash(float2(m + 3.0, k))); float u = (x * side + w); float mark = max(abs(y - 0.02 * u * u) - 0.95 * (1.0 - u / (len + 0.1)) * (h > 0.7 ? 1.9 : 1.0), max(-u, u - len)); o = lay(o, float4(0.02, 0.0, 0.0, 0.55), ink(max(mark, d + 0.2))); } }
+  return o;
+}
+// Ridge after ridge, with mist lying between.
+float4 ranges(float2 q) {
+  float2 S = float2(160.0, 120.0); q = mod(q, S); float4 o = float4(0.0);
+  for (int j = -1; j < 8; j++) { float r = float(j); float k = mod(r + 5.0, 5.0); float x = q.x; float a = TAU * x / 160.0; float ph = k * 2.4; float y = r * 24.0 + 10.0 - (6.0 * sin(a + ph) + 4.0 * sin(2.0 * a + ph * 1.7) + 2.4 * sin(5.0 * a + ph * 3.1) + 1.3 * sin(11.0 * a + ph)) ; bool pines = mod(k, 2.0) > 0.5; 
+    if (k < 0.5) { float2 z = float2(mod(q.x - 112.0 + 80.0, 160.0) - 80.0, q.y - (r * 24.0 - 6.0)); float disc = length(z) - 11.0; o = lay(o, float4(0.42, 0.80, 0.0, 0.0), ink(disc)); }
+    float top = y; if (pines) { for (int l = -2; l < 3; l++) { float c = floor(x / 8.0) + float(l); float cm = mod(c, 20.0); float h = 9.0 + 8.0 * hash(float2(cm, k)); if (hash(float2(cm, k + 20.0)) < 0.22) { continue; } float cx = (c + 0.5) * 8.0; float ca = TAU * cx / 160.0; float foot = r * 24.0 + 12.0 - (6.0 * sin(ca + ph) + 4.0 * sin(2.0 * ca + ph * 1.7) + 2.4 * sin(5.0 * ca + ph * 3.1)); float off = abs(x - cx); float tier = h; for (int m = 0; m < 3; m++) { float f = float(m); float tipY = h - f * h * 0.27; float half0 = 1.7 + 1.25 * f; if (off < half0) { tier = tipY - off * (h * 0.40) / half0; break; } tier = -9.0; } top = min(top, foot - tier); } }
+    float d = q.y - top; if (d > -1.0) { float deep = pines ? max(q.y - y + 9.0, 0.0) : max(d, 0.0); float t = 0.56 * exp(-deep / 12.0) + 0.02; float4 lit = float4(t, 0.0, pines ? 0.45 * exp(-deep / 11.0) : 0.0, 0.0); o = lay(o, lit, clamp(d + 1.0, 0.0, 1.0)); o = lay(o, float4(0.56, 0.0, 0.0, 0.0), ink(abs(d - 0.2) - 0.45) * (pines ? 0.35 : 0.8)); } }
+  return o;
+}
+// Flame stitch, as on an old wing chair.
+float4 marbling(float2 q) {
+  float2 S = float2(120.0, 120.0); float a = TAU * q.x / 120.0; float b = TAU * q.y / 120.0; float x = q.x + 2.6 * sin(b * 2.0) + 1.3 * sin(b * 5.0 + a); float comb = abs(fract(x / 20.0) - 0.5) * 2.0; float dir = mod(floor(x / 20.0), 2.0) < 0.5 ? 1.0 : 1.0; comb = pow(comb, 0.72); float fine = pn(q, float2(20.0, 20.0), S) - 0.5;
+  float v = (q.y + dir * 26.0 * comb + 4.0 * sin(a * 2.0 + 1.0) + 2.5 * sin(b * 3.0 + a * 2.0) + 2.2 * fine) / 5.0; float band = floor(v); float f = fract(v); float k = mod(band, 8.0); float e = min(f, 1.0 - f) * 5.0 * 0.5;
+  float4 o = k < 0.5 ? float4(0.05, 0.0, 0.0, 0.2) : (k < 1.5 ? float4(0.34, 0.0, 0.0, 0.0) : (k < 2.5 ? float4(0.12, 0.0, 0.0, 0.0) : (k < 3.5 ? float4(0.40, 0.0, 0.75, 0.0) : (k < 4.5 ? float4(0.06, 0.0, 0.0, 0.1) : (k < 5.5 ? float4(0.24, 0.0, 0.0, 0.0) : (k < 6.5 ? float4(0.50, 0.65, 0.0, 0.0) : float4(0.16, 0.0, 0.0, 0.0)))))));
+  return lay(o, float4(0.03, 0.0, 0.0, 0.25), ink(e - 0.25) * 0.8);
+}
+// Tall arches, line within line.
+float4 arcades(float2 q) {
+  float2 S = float2(80.0, 120.0); q = mod(q, S); float4 o = float4(0.0);
+  for (int j = -1; j < 5; j++) { float r = float(j); float x = mod(q.x - 20.0 * mod(r + 2.0, 2.0) * 2.0 * 0.5 + 20.0 * 0.0 + 20.0, 40.0) - 20.0; float y = q.y - r * 30.0 - 20.0; float d = y < 0.0 ? length(float2(x, y)) : abs(x); if (d > 20.0 || y < -20.0) { continue; }
+    o = float4(mod(r + 2.0, 2.0) < 0.5 ? 0.07 : 0.15, 0.0, 0.0, 0.0); o = lay(o, float4(0.0, 0.0, 0.0, 0.45), ink(20.0 - d - 0.5)); for (int l = 0; l < 4; l++) { float k = float(l); o = lay(o, float4(k < 0.5 ? 0.60 : 0.40, k < 0.5 ? 0.85 : (k > 2.5 ? 0.5 : 0.0), 0.0, 0.0), ink(abs(d - 18.4 + 4.1 * k) - (k < 0.5 ? 0.85 : 0.5))); }
+    float gem = (abs(x) * 1.7 + abs(y - 1.0) - 5.2) * 0.5; o = lay(o, float4(0.48, 0.0, 0.95, 0.0), ink(gem)); o = lay(o, float4(0.42, 0.3, 0.0, 0.0), ink(max(abs(x) - 0.45, 7.5 - y))); }
+  return o;
+}
+// Inlaid wood: blocks that seem to stand out from the wall.
+float4 blocks(float2 q) {
+  float2 S = float2(40.0, 60.0); float2 u = wrap(q, float2(0.0), S); float2 w = wrap(q, S * 0.5, S); u.y *= 1.1547; w.y *= 1.1547; float2 au = abs(u); float2 aw = abs(w); float du = max(au.x, au.x * 0.5 + au.y * 0.8660); float dw = max(aw.x, aw.x * 0.5 + aw.y * 0.8660); bool one = du < dw; float2 v = one ? u : w; 
+  float hexd = 20.0 - min(du, dw) * 1.0; float an = atan(v.x, -v.y); float3 f = float3(v.x * 0.5 + v.y * 0.8660, -v.x * 0.5 + v.y * 0.8660, v.x); bool top = v.y < 0.0 && abs(v.x) < -v.y * 1.7320; bool left = !top && v.x < 0.0;
+  float2 g = top ? float2(v.x, v.y) : (left ? float2(v.y - 0.577 * v.x * -1.0, v.x) : float2(v.y - 0.577 * v.x, v.x)); float s = top ? min(abs(f.x), abs(f.y)) : min(abs(v.x), left ? abs(f.y) : abs(f.x)); s = top ? abs(-v.y - abs(v.x) * 0.577) * 0.866 : min(abs(v.x), abs(v.y + abs(v.x) * 0.577) * 0.866); float rim = min(s, hexd);
+  float2 k = q / S; float grain = top ? pn(float2(q.x * 0.5, q.y * 3.0), float2(5.0, 60.0), S * float2(1.0, 1.0)) : pn(float2(q.x * 3.0, (q.y + (left ? -1.0 : 1.0) * v.x * 0.577) * 0.5), float2(40.0, 8.0), S);
+  float4 o = top ? float4(0.44, 0.45, 0.0, 0.0) : (left ? float4(0.23, 0.0, 0.0, 0.0) : float4(0.06, 0.0, 0.0, 0.1)); o.x += 0.07 * (grain - 0.5); o = lay(o, float4(top ? 0.28 : (left ? 0.36 : 0.18), 0.0, top ? 0.8 : 0.0, 0.0), ink(abs(rim - 3.4) - 0.55)); return lay(o, float4(0.02, 0.0, 0.0, 0.4), ink(rim - 0.35));
+}
+// Stamped tin, in panels.
+float4 tin(float2 q) {
+  float2 u = mod(q, float2(60.0)) - 30.0; float2 a = abs(u); float m = max(a.x, a.y); float r = length(u); float4 o = float4(0.14, 0.0, 0.0, 0.0); float2 g = a.x > a.y ? float2(sign(u.x), 0.0) : float2(0.0, sign(u.y)); float lit = -(g.x + g.y) * 0.5 - 0.0;
+  o.x += 0.13 * lit * (smoothstep(29.8, 28.0, m) * smoothstep(25.2, 26.6, m)); o.x -= 0.13 * lit * (smoothstep(23.6, 22.4, m) * smoothstep(20.0, 21.2, m)); o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(30.0 - m - 0.35)); o = lay(o, float4(0.42, 0.5, 0.0, 0.0), ink(abs(m - 24.8) - 0.5));
+  float bead = length(float2(near(a.x > a.y ? u.y : u.x, 4.0), m - 27.3)) - 1.15; o = lay(o, float4(0.05, 0.0, 0.0, 0.3), ink(bead - 0.5)); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(bead));
+  float an = atan(u.y, u.x); float s8 = mod(an, TAU / 8.0) - PI / 8.0; float2 v = r * float2(cos(s8), sin(s8)); float pet = leaf(v - float2(3.0, 0.0), 14.5, 4.4, 1.15); float s8b = mod(an + PI / 8.0, TAU / 8.0) - PI / 8.0; float2 vb = r * float2(cos(s8b), sin(s8b)); float petb = leaf(vb - float2(5.0, 0.0), 13.6, 2.6, 1.0); float shade1 = 0.08 * dot(u / max(r, 0.1), float2(-0.7, -0.7));
+  o = lay(o, float4(0.03, 0.0, 0.0, 0.35), ink(petb - 0.7)); o = lay(o, float4(0.27 + shade1, 0.0, 0.0, 0.0), ink(petb)); o = lay(o, float4(0.03, 0.0, 0.0, 0.35), ink(pet - 0.7)); o = lay(o, float4(0.38 + shade1 - 0.012 * v.y * 2.0, 0.0, 0.0, 0.0), ink(pet)); o = lay(o, float4(0.18, 0.0, 0.0, 0.0), ink(max(pet + 0.8, abs(v.y) - 0.3))); o = lay(o, float4(0.55, 0.9, 0.0, 0.0), ink(r - 3.6)); o = lay(o, float4(0.40, 0.0, 0.8, 0.0), ink(r - 2.1));
+  float2 c = a - 21.0; float cr = length(c); float ca = atan(-c.y, -c.x); float fan = max(cr - 13.0 + 1.1 * abs(sin(ca * 6.0)), max(c.x, c.y) + 0.8); o = lay(o, float4(0.03, 0.0, 0.0, 0.3), ink(fan - 0.7)); o = lay(o, float4(0.24 + 0.12 * abs(sin(ca * 6.0)), 0.0, 0.0, 0.0), ink(fan)); return lay(o, float4(0.45, 0.6, 0.0, 0.0), ink(max(abs(cr - 4.6) - 0.5, max(c.x, c.y) + 0.8)));
+}
+// Velvet, buttoned.
+float4 velvet(float2 q) {
+  float2 S = float2(40.0, 52.0); float2 u = wrap(q, float2(0.0), S); float2 w = wrap(q, S * 0.5, S); float2 e = q / S; float a = fract(e.x + e.y) - 0.5; float b = fract(e.x - e.y) - 0.5; float ha = 0.5 - abs(a); float hb = 0.5 - abs(b); float seam = min(ha, hb) * 31.7; float puff = pow(clamp(4.0 * ha * hb * 1.0, 0.0, 1.0), 0.42); float2 p = float2(a + b, a - b); float lit = -0.75 * p.y - 0.35 * p.x;
+  float4 o = float4(0.02 + 0.20 * puff + 0.26 * lit * (1.0 - 0.5 * puff), 0.0, 0.0, 0.0); o.x += 0.04 * (pn(q, float2(40.0, 52.0), S) - 0.5); float r = min(length(u), length(w)); float an = length(u) < length(w) ? atan(u.y, u.x) : atan(w.y, w.x); o.x -= 0.10 * exp(-r / 5.0) * (0.6 + 0.4 * cos(an * 8.0)); o = lay(o, float4(0.0, 0.0, 0.0, 0.85), exp(-seam * seam / 1.1) * 0.75); o.x = max(o.x, 0.0);
+  float2 z = length(u) < length(w) ? u : w; o = lay(o, float4(0.0, 0.0, 0.0, 0.9), ink(r - 3.7) * 0.8); o = lay(o, float4(0.42 - 0.07 * (z.x + z.y), 0.0, 0.9, 0.0), ink(r - 2.7)); return o;
+}
+// Willow boughs, leaf over leaf.
+float4 willow(float2 q) {
+  float2 S = float2(112.0, 120.0); float4 o = float4(0.0);
+  for (int l = 0; l < 4; l++) { float k = float(l); bool back = l < 2; float x0 = back ? 28.0 + 56.0 * k : 56.0 * (k - 2.0) + 4.0; float ph = back ? 1.5 + k * PI : k * PI; float amp = back ? 12.0 : 9.0; float x = mod(q.x - x0 + 56.0, 112.0) - 56.0; float d = 99.0; float vein = 9.0; float tone = 0.0;
+    float stem = (abs(x - amp * sin(TAU * q.y / 120.0 + ph)) - (back ? 0.6 : 0.95)) * 0.85;
+    for (int n = -4; n < 16; n++) { float y0 = float(n) * 10.0 + (back ? 4.0 : 0.0); float m = mod(float(n) + 12.0, 12.0); float side = mod(m, 2.0) < 0.5 ? 1.0 : -1.0; float cx = amp * sin(TAU * y0 / 120.0 + ph); float h = hash(float2(m, k + 3.0)); float2 v = float2(mod(q.x - x0 - cx + 56.0, 112.0) - 56.0, mod(q.y, 120.0) - y0); v = spin(v, side > 0.0 ? 0.95 - 0.5 * h : PI - 0.95 + 0.5 * h); v.y -= side * -0.010 * v.x * v.x; float e = leaf(v, 21.0 + 7.0 * h, 2.9 + 0.7 * h, 0.78); if (e < d) { d = e; vein = abs(v.y); tone = h; } }
+    o = lay(o, float4(0.03, 0.0, 0.0, back ? 0.1 : 0.45), ink(min(d, stem) - 0.8)); o = lay(o, float4(back ? 0.30 : 0.50, back ? 0.0 : 0.45, 0.0, 0.0), ink(stem)); o = lay(o, float4(back ? 0.13 + 0.04 * tone : 0.34 + 0.12 * tone, 0.0, back ? 0.0 : (tone > 0.72 ? 0.7 : 0.0), 0.0), ink(d)); if (!back) { o = lay(o, float4(0.18, 0.0, 0.0, 0.0), ink(max(d + 0.6, vein - 0.2)) * 0.8); } }
+  return o;
+}
+// Basketwork: three strands over, three under.
+float4 cane(float2 q) {
+  float2 g = floor(q / 20.0); float2 u = mod(q, 20.0) - 10.0; bool over = mod(g.x + g.y, 2.0) < 0.5; float2 v = over ? u : u.yx; float n = mod(v.y + 10.0, 6.6667) - 3.3333; float arch = 1.0 - v.x * v.x / 135.0; float strand = abs(n) - 2.75; float hsh = hash(float2(mod(over ? g.x : g.y, 6.0) * 3.0 + floor((v.y + 10.0) / 6.6667), mod(over ? g.y : g.x, 6.0)));
+  float4 o = float4(0.0, 0.0, 0.0, 0.55); float tone = (0.17 + 0.22 * arch + 0.07 * (hsh - 0.5)) * (1.0 - 0.055 * n * n) - 0.02 * n * (over ? 1.0 : 0.7); o = lay(o, float4(tone, 0.0, hsh > 0.8 ? 0.5 : 0.0, 0.0), ink(strand)); o = lay(o, float4(tone * 0.62, 0.0, 0.0, 0.0), ink(max(strand + 0.4, abs(n - 0.9) - 0.16)) * 0.6); return lay(o, float4(0.0, 0.0, 0.0, 0.7), smoothstep(8.2, 10.4, abs(v.x)) * 0.75);
+}
+// An Aran jumper.
+float4 knit(float2 q) {
+  float2 S = float2(72.0, 60.0); float x = mod(q.x, 72.0); float y = mod(q.y, 60.0); float4 o = float4(0.0);
+  float2 st = float2(x / 4.5, y / 4.0); float col = abs(fract(st.x) - 0.5) * 2.0; float v = fract(st.y - 0.75 * (1.0 - col)); o.x = 0.10 + 0.10 * sin(PI * v) - 0.05 * smoothstep(0.75, 1.0, col); 
+  float c = x - 24.0; float ph = TAU * y / 60.0; for (int l = 0; l < 2; l++) { float s1 = 8.2 * sin(ph + (l == 0 ? 0.0 : PI)); float z = cos(ph) * (l == 0 ? 1.0 : -1.0); bool first = (l == 0); 
+  }
+  float a1 = c - 8.2 * sin(ph); float a2 = c + 8.2 * sin(ph); bool top1 = mod(floor(y / 15.0 + 0.5) + floor((y + 15.0) / 30.0) * 0.0, 4.0) < 2.0; top1 = cos(ph) > 0.0 ? true : false; bool cross1 = abs(sin(ph)) < 0.72; bool firstOver = y < 15.0 || y > 45.0;
+  float sl = 8.2 * TAU / 60.0 * cos(ph); float bend = 1.0 / sqrt(1.0 + sl * sl); for (int l = 0; l < 2; l++) { bool one = (l == 0) != firstOver; float e = one ? a1 : a2; float d = abs(e) * bend; float dir = one ? 1.0 : -1.0; float yarn = fract((y - e * dir * 0.9 * sign(sl + 0.001)) / 4.0 + 0.16 * abs(e)); o = lay(o, float4(0.0, 0.0, 0.0, 0.7), ink(d - 6.4)); o = lay(o, float4((0.20 + 0.18 * sin(PI * yarn)) * (1.0 - 0.012 * d * d) + 0.06, 0.0, 0.0, 0.0), ink(d - 5.5)); }
+  float rb = min(abs(x - 6.0), abs(x - 42.0)); float rib = fract(y / 4.0); o = lay(o, float4(0.0, 0.0, 0.0, 0.6), ink(rb - 2.9)); o = lay(o, float4((0.24 + 0.14 * sin(PI * fract(y / 4.0 + rb * 0.2))) * (1.0 - 0.05 * rb * rb * 0.6), 0.0, 0.0, 0.0), ink(rb - 2.2));
+  float m = mod(q.x - 24.0, 72.0) - 36.0; float2 dg = float2(m, mod(y + 15.0, 30.0) - 15.0); float dia = abs(abs(dg.x) + abs(dg.y) * 0.72 - 9.8) * 0.81; o = lay(o, float4(0.0, 0.0, 0.0, 0.55), ink(dia - 2.4)); o = lay(o, float4(0.24 + 0.13 * sin(PI * fract((abs(dg.y) + dg.x * 0.4) / 3.4)), 0.0, 0.0, 0.0), ink(dia - 1.7)); float2 bb = dg; float bo = length(bb * float2(1.0, 1.1)) - 3.1; o = lay(o, float4(0.0, 0.0, 0.0, 0.7), ink(bo - 0.9)); o = lay(o, float4(0.42 - 0.035 * (bb.x + bb.y), 0.0, 0.6, 0.0), ink(bo));
+  return o;
+}
+// A little town, street above street, with the lamps lit.
+float4 town(float2 q) {
+  float2 S = float2(160.0, 120.0); q = mod(q, S); float4 o = float4(0.0);
+  for (int r = -1; r < 3; r++) { float row = mod(float(r) + 2.0, 2.0); float base = float(r) * 60.0 + 54.0; float y = base - q.y + 1.6 * sin(TAU * q.x / 160.0 * 2.0 + row * 2.0); if (y < -7.0 || y > 60.0) { continue; }
+    float hill = 27.0 + 9.0 * sin(TAU * q.x / 160.0 + row * 2.5) + 4.0 * sin(TAU * q.x / 80.0 + row); if (y > 0.0) { o = lay(o, float4(0.10, 0.0, 0.0, 0.0), ink(y - hill)); }
+    for (int n = -1; n < 9; n++) { float k = mod(float(n) + 8.0, 8.0) + row * 8.0; float x0 = float(n) * 20.0 + 10.0 + 3.0 * (hash(float2(k, 1.0)) - 0.5); float hw = 7.2 + 2.4 * hash(float2(k, 2.0)); float tall = 14.0 + 13.0 * hash(float2(k, 3.0)); float lean = 0.05 * (hash(float2(k, 4.0)) - 0.5) * 2.0; float2 u = float2(q.x - x0 - lean * y, y); if (abs(u.x) > 14.0) { continue; } float kind = hash(float2(k, 5.0)); float wall = max(abs(u.x) - hw, max(-u.y, u.y - tall)); float peak = kind < 0.45 ? hw * 1.25 : (kind < 0.75 ? hw * 1.9 : hw * 0.8); float roof = max((u.y - tall) * hw / peak + abs(u.x) - hw - 1.4, tall - u.y) * 0.75; float2 cp = u - float2(kind < 0.5 ? hw * 0.55 : -hw * 0.55, tall + peak * 0.62); float chim = max(abs(cp.x) - 1.3, abs(cp.y) - 3.4); 
+      float sm = max(abs(cp.x - 0.9 * sin(cp.y * 0.55) - 0.12 * (cp.y - 3.0)) - 0.5 - 0.06 * (cp.y - 3.0), max(4.4 - cp.y, cp.y - 15.0)); if (hash(float2(k, 6.0)) > 0.5) { o = lay(o, float4(0.22, 0.0, 0.0, 0.0), ink(sm)); }
+      o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(min(min(wall, roof), chim) - 0.7)); o = lay(o, float4(0.22, 0.0, 0.0, 0.0), ink(chim)); float tn = hash(float2(k, 7.0)); o = lay(o, float4(0.20 + 0.16 * tn, 0.0, tn > 0.66 ? 0.5 : 0.0, 0.0), ink(wall)); o = lay(o, float4(0.30 + 0.12 * step(0.5, fract((u.y - tall) / 2.6)), 0.0, tn > 0.66 ? 0.0 : 0.45, 0.0), ink(roof));
+      float2 w = float2(near(u.x + hw * 0.5, hw), mod(u.y - 7.8, 7.4) - 3.7); float win = max(abs(w.x) - 1.35, abs(w.y) - 1.9); bool on = hash(float2(k + floor((u.x + hw * 0.5) / hw + 0.5), floor((u.y - 7.8) / 7.4) + 11.0)) > 0.42; if (u.y > 7.8 && u.y < 7.8 + 7.4 * floor((tall - 7.6) / 7.4) && abs(u.x) < hw - 1.0) { o = lay(o, on ? float4(0.72, 0.85, 0.0, 0.0) : float4(0.05, 0.0, 0.0, 0.3), ink(win)); o = lay(o, float4(0.10, 0.0, 0.0, 0.2), ink(max(win, min(abs(w.x), abs(w.y + 0.2)) - 0.22))); }
+      float dr = min(max(abs(u.x) - 1.7, max(-u.y, u.y - 4.6)), length(u - float2(0.0, 4.6)) - 1.7); o = lay(o, float4(0.08, 0.0, 0.8, 0.2), ink(dr)); }
+    float st = max(-y - 0.0 - 0.9, y - 0.4); o = lay(o, float4(0.42, 0.45, 0.0, 0.0), ink(st)); }
+  return o;
+}
+
+// ---- The other Classics.
+// Something with a great many arms, close to, and it's awake.
+float4 coils(float2 q) {
+  float2 S = float2(112.0, 120.0); float4 o = float4(0.0);
+  for (int c = 0; c < 4; c++) { float k = float(c); float2 at = float2(28.0 + 56.0 * mod(k, 2.0), 30.0 + 60.0 * floor(k / 2.0) + 30.0 * mod(k, 2.0)); float2 u = wrap(q, at, S); if (c == 1 || c == 2) { u = spin(u, 0.25); } float lid = max(length(u - float2(0.0, 6.0)) - 12.0, length(u + float2(0.0, 6.0)) - 12.0); o = lay(o, float4(0.0, 0.0, 0.0, 0.7), ink(lid - 1.6)); o = lay(o, float4(0.62, 0.0, 0.0, 0.0), ink(lid)); o = lay(o, float4(0.55, 0.95, 0.0, 0.0), ink(max(lid + 0.3, length(u) - 5.0))); o = lay(o, float4(0.0, 0.0, 0.0, 0.9), ink(max(lid + 0.4, (length(u * float2(3.4, 1.0)) - 4.7) * 0.4))); }
+  for (int l = 0; l < 6; l++) { float k = float(l); bool back = l < 2; float ph = k * PI + (back ? 0.9 : (l > 3 ? 0.0 : PI)); float x0 = back ? 56.0 * k : 56.0 * mod(k, 2.0) + (l > 3 ? 14.0 : -14.0); ph = back ? k * PI : (mod(k, 2.0) < 0.5 ? 0.0 : PI) + (l > 3 ? PI : 0.0); float a = TAU * q.y / 120.0; float cx = back ? 8.0 * sin(a * 2.0 + ph) : 15.5 * sin(a + ph) + 2.0 * sin(3.0 * a + k); float sl = back ? 0.8 * cos(a * 2.0 + ph) : 0.81 * cos(a + ph) + 0.31 * cos(3.0 * a + k); float x = mod(q.x - x0 - cx + 56.0, 112.0) - 56.0; float n = x / sqrt(1.0 + sl * sl); float w = back ? 3.0 : 6.6 + 1.6 * sin(a + k * 1.3); float d = abs(n) - w; float side = mod(k, 2.0) < 0.5 ? 1.0 : -1.0;
+    bool hide = !back && (l > 3) && cos(a + ph) > 0.0 && false; if (hide) { continue; } o = lay(o, float4(0.0, 0.0, 0.0, 0.6), ink(d - 1.0)); o = lay(o, float4((back ? 0.13 : 0.34) - 0.035 * n * side - 0.004 * n * n, 0.0, back ? 0.0 : 0.38, 0.0), ink(d));
+    if (!back) { float s0 = q.y + n * sl * 0.7; float cup = length(float2(near(s0, 6.0) * 1.05, n - side * w * 0.52)); o = lay(o, float4(0.12, 0.0, 0.2, 0.2), ink(max(cup - 2.3, d + 0.2))); o = lay(o, float4(0.54, 0.0, 0.25, 0.0), ink(max(abs(cup - 1.5) - 0.45, d + 0.2))); o = lay(o, float4(0.22, 0.0, 0.3, 0.0), ink(max(abs(near(q.y + 1.0 - n * sl, 5.0)) - 0.25, max(d + 0.5, n * side + 1.0))) * 0.6); } }
+  return o;
+}
+// A bird on a bough.
+float crow(float2 u) { float b = oval(spin(u, -0.72), float2(6.6, 3.3)); b = min(b, length(u - float2(4.4, -5.4)) - 2.8); b = min(b, leaf(spin(u - float2(6.2, -5.4), 0.2), 5.4, 1.3, 0.55)); b = min(b, leaf(spin(u - float2(-2.6, 2.6), 2.35), 9.0, 1.9, 0.75)); return min(b, limb(u, float2(0.8, 2.0), float2(1.2, 6.0), 0.4)); }
+// Bare woods in December, a low moon, and who's in them.
+float4 bleak(float2 q) {
+  float2 S = float2(128.0, 120.0); float4 o = float4(0.0); float2 m = wrap(q, float2(66.0, 40.0), S); o = lay(o, float4(0.26, 0.55, 0.0, 0.0), ink(length(m) - 19.0)); o = lay(o, float4(0.20, 0.40, 0.0, 0.0), ink(min(length(m - float2(-6.0, -4.0)) - 4.0, min(length(m - float2(6.0, 5.0)) - 5.0, length(m - float2(5.0, -9.0)) - 2.4))) * 0.8);
+  for (int t = 0; t < 5; t++) { float k = float(t); bool back = t < 3; float x0 = back ? 22.0 + 42.7 * k : (t == 3 ? 24.0 : 94.0); float tr = 99.0; float sg = mod(k, 2.0) < 0.5 ? 1.0 : -1.0; float x = mod(q.x - x0 + 64.0, 128.0) - 64.0; float yy = mod(q.y, 120.0); float sway = (back ? 2.0 : 3.6) * sin(TAU * yy / 120.0 + k * 2.1) + (back ? 0.6 : 1.1) * sin(TAU * yy / 40.0 + k); tr = (abs(x - sway) - (back ? 1.6 : 4.0) - (back ? 0.0 : 0.5 * sin(TAU * yy / 24.0))) * 0.93;
+    for (int n = 0; n < 6; n++) { float i = float(n); float y0 = mod(i * 20.0 + 11.0 * k + 5.0 * hash(float2(i, k)), 120.0); float s = (mod(i, 2.0) < 0.5 ? 1.0 : -1.0) * sg; float2 u = float2((x - (back ? 2.0 : 3.6) * sin(TAU * y0 / 120.0 + k * 2.1)) * s, mod(q.y - y0 + 60.0, 120.0) - 60.0); float L = (back ? 15.0 : 25.0) * (0.7 + 0.5 * hash(float2(k, i + 4.0))); float2 a = float2(L * 0.42, -L * 0.16); float2 b = float2(L * 0.72, -L * 0.52); float2 c = float2(L * 1.05, -L * 0.62); float r = back ? 0.62 : 1.5; tr = min(tr, limb(u, float2(0.0, 1.0), a, r)); tr = min(tr, limb(u, a, b, r * 0.7)); tr = min(tr, limb(u, b, c, r * 0.42)); tr = min(tr, limb(u, b, float2(L * 0.74, -L * 0.86), r * 0.38)); tr = min(tr, limb(u, a, float2(L * 0.80, -L * 0.10), r * 0.48)); tr = min(tr, limb(u, float2(L * 0.80, -L * 0.10), float2(L * 1.05, -L * 0.24), r * 0.32)); tr = min(tr, limb(u, a * 0.6, float2(L * 0.30, -L * 0.52), r * 0.40)); }
+    if (!back) { o = lay(o, float4(0.0, 0.0, 0.0, 0.6), ink(tr - 0.9)); } o = lay(o, float4(back ? 0.13 : 0.38, 0.0, 0.0, 0.0), ink(tr)); if (!back) { o = lay(o, float4(0.22, 0.0, 0.0, 0.0), ink(max(tr + 1.1, near(x - sway + 0.9 * sin(yy * 0.31), 2.6) - 0.35)) * 0.8); } }
+  float2 at[4]; at[0] = float2(45.0, 23.0); at[1] = float2(114.0, 62.0); at[2] = float2(74.0, 88.0); at[3] = float2(6.0, 97.0);
+  for (int n = 0; n < 4; n++) { float2 u = wrap(q, at[n], S); if (n == 1 || n == 2) { u.x = -u.x; } float r = crow(u / 1.15) * 1.15; float sd2 = n == 0 || n == 2 ? -1.0 : 1.0; float tw = min(limb(u, float2(21.0 * sd2, 13.0), float2(3.0 * sd2, 7.4), 1.25), min(limb(u, float2(3.0 * sd2, 7.4), float2(-11.0 * sd2, 5.4), 0.8), limb(u, float2(-3.0 * sd2, 6.6), float2(-8.0 * sd2, 10.0), 0.5))); o = lay(o, float4(0.38, 0.0, 0.0, 0.0), ink(tw)); o = lay(o, float4(0.45, 0.0, 0.0, 0.0), ink(r - 0.7)); o = lay(o, float4(0.0, 0.0, 0.0, 0.85), ink(r)); o = lay(o, float4(0.6, 0.0, 1.0, 0.0), ink(length(u - float2(5.8, -6.8)) - 0.8)); }
+  return o;
+}
+// Round the belly of a pot: the ships, the men, and the borders between.
+float4 friezes(float2 q) {
+  float2 S = float2(120.0, 120.0); q = mod(q, S); float y = q.y; float4 o = float4(0.05, 0.0, 0.0, 0.0);
+  for (int j = 0; j < 6; j++) { float k = float(j); float at = k < 0.5 ? 1.0 : (k < 1.5 ? 15.0 : (k < 2.5 ? 58.0 : (k < 3.5 ? 66.0 : (k < 4.5 ? 106.0 : 118.0)))); o = lay(o, float4(0.50, 0.7, 0.0, 0.0), ink(abs(y - at) - 0.65)); }
+  if (y < 15.0) { float2 g = float2(mod(q.x, 15.0), y - 8.0); float L = min(min(box(g - float2(1.0, 0.0), float2(0.75, 4.5)), box(g - float2(6.5, -3.8), float2(6.2, 0.75))), min(box(g - float2(12.0, -0.8), float2(0.75, 3.7)), min(box(g - float2(8.7, 2.2), float2(4.0, 0.75)), min(box(g - float2(5.5, 0.6), float2(0.75, 2.3)), box(g - float2(7.0, -1.0) , float2(2.0, 0.75)))))); L = min(L, box(g - float2(8.0, 4.6), float2(8.0, 0.75))); return lay(o, float4(0.46, 0.55, 0.0, 0.0), ink(L)); }
+  if (y < 58.0) { float x = mod(q.x, 60.0) - 30.0; float2 u = float2(x, y - 43.0); float wv = y - 51.0 - 1.6 * sin(TAU * q.x / 15.0); o = lay(o, float4(0.22, 0.0, 0.0, 0.0), ink(-wv)); float2 cw = float2(mod(q.x, 15.0) - 7.5, y - 53.0); o = lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(max(abs(length(cw) - 3.0) - 0.5, cw.y - 1.0)));
+    float hull = max(max(-u.y - 1.0 - 0.0075 * u.x * u.x, u.y - 5.5 + 0.0095 * u.x * u.x) * 0.95, abs(u.x) - 22.0); hull = min(hull, min(limb(u, float2(-21.0, -2.5), float2(-25.0, -11.0), 1.3), limb(u, float2(-25.0, -11.0), float2(-20.5, -15.0), 1.0))); hull = min(hull, leaf(spin(u - float2(19.0, 1.6), 0.0), 9.0, 2.0, 0.5)); float mast = box(u - float2(0.0, -12.0), float2(0.5, 12.0)); float bel = 1.8 * (1.0 - (u.y + 14.0) * (u.y + 14.0) / 60.0); float sail = max(abs(u.x) - 11.0 - bel, abs(u.y + 14.0) - 7.2); 
+    for (int n = 0; n < 6; n++) { float x0 = -13.0 + 5.0 * float(n); o = lay(o, float4(0.44, 0.0, 0.0, 0.0), ink(limb(u, float2(x0, 2.0), float2(x0 - 4.0, 10.0), 0.4))); } o = lay(o, float4(0.0, 0.0, 0.0, 0.5), ink(min(hull, sail) - 0.7)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(min(hull, mast))); o = lay(o, float4(near(u.x, 7.2) < 1.8 ? 0.52 : 0.34, 0.0, near(u.x, 7.2) < 1.8 ? 0.0 : 0.95, 0.0), ink(sail)); o = lay(o, float4(0.6, 0.8, 0.0, 0.0), ink(length(u - float2(16.5, -0.6)) - 1.2)); return o; }
+  if (y < 66.0) { float x = mod(q.x, 6.0) - 3.0; return lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(max(abs(x) - 0.7 * (y - 58.0) * 0.32, abs(y - 62.0) - 2.6))); }
+  if (y < 106.0) { float k = floor(q.x / 20.0); float2 u = float2(mod(q.x, 20.0) - 9.0, y - 87.0); float sp = limb(u, float2(-6.0, -17.0), float2(8.5, 14.0), 0.42); float tip = leaf(spin(u - float2(-7.6, -20.4), 1.13), 5.0, 1.2, 0.8); float leg = min(min(limb(u, float2(0.0, 5.0), float2(5.5, 10.0), 1.7), limb(u, float2(5.5, 10.0), float2(4.2, 17.0), 1.2)), min(limb(u, float2(-1.0, 5.0), float2(-3.6, 11.0), 1.7), limb(u, float2(-3.6, 11.0), float2(-7.0, 16.6), 1.2))); leg = min(leg, min(limb(u, float2(4.2, 17.2), float2(6.6, 17.4), 0.8), limb(u, float2(-7.0, 17.0), float2(-5.0, 17.6), 0.8))); float hd = length(u - float2(1.2, -10.6)) - 3.0; float crest = max(abs(length(u - float2(0.4, -9.6)) - 6.4) - 1.3, max(u.y + 6.0, u.x - 3.6)); float sh = length(u - float2(0.4, -1.0)) - 7.2;
+    o = lay(o, float4(0.46, 0.3, 0.0, 0.0), ink(min(sp, tip))); o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(min(leg, hd))); o = lay(o, float4(0.36, 0.0, 0.95, 0.0), ink(crest)); o = lay(o, float4(0.0, 0.0, 0.0, 0.7), ink(max(abs(u.y + 10.6) - 0.4, max(hd, 1.0 - u.x)))); o = lay(o, float4(0.0, 0.0, 0.0, 0.6), ink(sh - 0.8)); o = lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(sh)); o = lay(o, float4(0.58, 0.85, 0.0, 0.0), ink(abs(sh + 1.0) - 0.5)); float2 z = u - float2(0.4, -1.0); float kk = mod(k, 3.0); float dev = 9.0; if (kk < 0.5) { float an = mod(atan(z.y, z.x), TAU / 8.0) - PI / 8.0; dev = (abs(length(z) * sin(an)) * 2.4 + length(z) * cos(an) - 4.6) * 0.4; } else if (kk < 1.5) { dev = min(length(z) - 1.4, abs(length(z) - 3.4) - 0.5); } else { dev = min(max(abs(z.x) - 0.7, abs(z.y) - 4.2), max(abs(z.y + 0.6) - 0.7, abs(z.x) - 3.8)); } o = lay(o, float4(0.10, 0.0, 0.0, 0.3), ink(dev)); return lay(o, float4(0.40, 0.0, 0.0, 0.0), ink(max(abs(y - 105.0) - 0.4, 0.0))); }
+  if (y < 118.0) { float x = mod(q.x, 12.0) - 6.0; float2 u = float2(x, y - 116.0); float p = 99.0; for (int n = 0; n < 5; n++) { p = min(p, leaf(spin(u, -PI * 0.5 + (float(n) - 2.0) * 0.52), n == 2 ? 8.6 : 7.4 - abs(float(n) - 2.0) * 0.8, 0.95, 1.3)); } return lay(o, float4(0.42, 0.0, 0.0, 0.0), ink(p)); }
+  return o;
+}
+// Whose are these? The ridges of a great many fingers.
+float4 prints(float2 q) {
+  float2 S = float2(128.0, 120.0); float best = 1e6; float second = 1e6; float2 u = float2(0.0); float id = 0.0; for (int c = 0; c < 6; c++) { float k = float(c); float2 at = float2(21.0 + 42.7 * mod(k, 3.0) + 21.0 * floor(k / 3.0), 30.0 + 60.0 * floor(k / 3.0) + (mod(k, 3.0) - 1.0) * 9.0); float2 w = spin(wrap(q, at, S), 0.5 * sin(k * 2.3)); float e = length(w * float2(1.22, 0.92)); if (e < best) { second = best; best = e; u = w; id = k; } else if (e < second) { second = e; } }
+  float kind = mod(id, 3.0); float wob = 1.6 * sin(u.x * 0.23 + id) + 1.4 * sin(u.y * 0.19 + id * 2.0) + 0.7 * sin(u.x * 0.5 - u.y * 0.4); float r = 0.0; float2 v = u;
+  if (kind < 0.5) { r = length(float2(u.x * 1.25, u.y * 0.92)) + atan(u.y, u.x) / TAU * 3.6; } else if (kind < 1.5) { v = spin(u, 0.35); float yy = max(-v.y - 2.0, 0.0); r = v.y > -2.0 ? abs(v.x + 0.004 * v.y * v.y) * 1.15 : length(float2(v.x * 1.15, yy * 0.95)); } else { r = u.y * 0.92 + 15.0 * exp(-u.x * u.x / 90.0) * smoothstep(20.0, -10.0, u.y) * 1.0 + 40.0; }
+  r += wob * 0.55; float g = near(r, 3.6); float broken = pn(q, float2(43.0, 40.0), S); float along = pn(q + 31.0, float2(18.0, 17.0), S); float w = 0.98 - 0.45 * smoothstep(0.62, 0.9, along); float edge = (second - best) * 0.5; float fade = smoothstep(0.4, 5.0, edge); float in1 = ink(g - w * (0.55 + 0.45 * fade)) * smoothstep(0.10, 0.22, broken) * (0.25 + 0.75 * fade);
+  float gold = id > 3.5 && id < 4.5 ? 0.85 : 0.0; float red = id < 0.5 ? 0.8 : 0.0; return float4((gold > 0.0 ? 0.46 : 0.36) * in1, gold * in1, red * in1, 0.0);
+}
+// A sea chart: islands, soundings, the winds' lines, and a course laid in.
+float4 seachart(float2 q) {
+  float2 S = float2(160.0, 120.0); q = mod(q, S); float4 o = float4(0.0);
+  for (int j = 0; j < 2; j++) { float2 c = j == 0 ? float2(118.0, 34.0) : float2(38.0, 94.0); float2 u = wrap(q, c, S); float an = atan(u.y, u.x); float s = near(an, TAU / 16.0) * length(u); if (length(u) < 68.0) { o = lay(o, float4(0.17, 0.0, 0.0, 0.0), ink(s - 0.28) * smoothstep(68.0, 40.0, length(u))); } }
+  float h = 0.0; { float2 a = wrap(q, float2(40.0, 34.0), S); float2 b = wrap(q, float2(60.0, 44.0), S); float2 c = wrap(q, float2(122.0, 92.0), S); float2 e = wrap(q, float2(104.0, 104.0), S); float2 f = wrap(q, float2(84.0, 14.0), S); float2 g = wrap(q, float2(152.0, 62.0), S); h = 1.10 * exp(-dot(a, a) / 230.0) + 0.95 * exp(-dot(b, b) / 150.0) + 1.10 * exp(-dot(c, c) / 210.0) + 0.75 * exp(-dot(e, e) / 110.0) + 0.72 * exp(-dot(f, f) / 32.0) + 0.75 * exp(-dot(g, g) / 40.0); h += 0.30 * (pn(q, float2(16.0, 12.0), S) - 0.5) + 0.16 * (pn(q, float2(40.0, 30.0), S) - 0.5); }
+  float land = (h - 0.50); float dl = -land * 26.0; o = lay(o, float4(0.05, 0.0, 0.0, 0.0), ink(dl - 5.5)); for (int j = 0; j < 3; j++) { float k = float(j); o = lay(o, float4(0.32 - 0.07 * k, 0.0, 0.0, 0.0), ink(abs(dl - 1.9 - 1.9 * k) - 0.32)); } o = lay(o, float4(0.27 + 0.16 * clamp(land, 0.0, 0.6), 0.0, 0.0, 0.0), ink(dl)); o = lay(o, float4(0.56, 0.6, 0.0, 0.0), ink(abs(dl) - 0.55));
+  for (int j = 0; j < 7; j++) { float2 c = j == 0 ? float2(36.0, 31.0) : (j == 1 ? float2(44.0, 27.0) : (j == 2 ? float2(41.0, 37.0) : (j == 3 ? float2(121.0, 88.0) : (j == 4 ? float2(128.0, 93.0) : (j == 5 ? float2(62.0, 42.0) : float2(103.0, 102.0)))))); float2 u = q - c; float mt = max(abs(u.x) * 0.9 + u.y - 1.0, -99.0); mt = max(abs(u.x) - (u.y + 4.0) * 0.75, max(-u.y - 4.0, u.y - 1.5)) * 0.8; o = lay(o, float4(0.12, 0.0, 0.0, 0.3), ink(mt - 0.5)); o = lay(o, float4(u.x > 0.0 ? 0.26 : 0.52, 0.0, 0.0, 0.0), ink(mt)); }
+  float2 pts[7]; pts[0] = float2(-8.0, 70.0); pts[1] = float2(24.0, 62.0); pts[2] = float2(58.0, 72.0); pts[3] = float2(82.0, 58.0); pts[4] = float2(98.0, 72.0); pts[5] = float2(112.0, 88.0); pts[6] = float2(112.0, 88.0); float route = 99.0; float run = 0.0; for (int j = 0; j < 5; j++) { float2 a = pts[j]; float2 b = pts[j + 1]; float2 e = b - a; float t = clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0); float dd = length(q - a - e * t); if (dd < route) { route = dd; run = float(j) * 31.0 + t * length(e); } } o = lay(o, float4(0.52, 0.0, 1.0, 0.0), ink(max(route - 0.75, near(run, 5.0) - 1.5)));
+  float2 x = q - float2(113.0, 91.0); x = float2(x.x + x.y, x.x - x.y) * 0.7071; o = lay(o, float4(0.0, 0.0, 0.0, 0.4), ink(max(min(abs(x.x), abs(x.y)) - 1.6, max(abs(x.x), abs(x.y)) - 4.4))); o = lay(o, float4(0.60, 0.0, 1.0, 0.0), ink(max(min(abs(x.x), abs(x.y)) - 0.9, max(abs(x.x), abs(x.y)) - 3.8)));
+  for (int j = 0; j < 2; j++) { float2 c = j == 0 ? float2(118.0, 34.0) : float2(38.0, 94.0); float2 u = wrap(q, c, S); float R1 = j == 0 ? 15.0 : 8.0; float r = length(u); float an = atan(u.x, -u.y); float s4 = mod(an + PI / 4.0, PI / 2.0) - PI / 4.0; float2 g = r * float2(abs(sin(s4)), cos(s4)); float p4 = (g.x * 4.2 + g.y - R1) * 0.232; float s8 = mod(an, PI / 2.0) - PI / 4.0; float2 g8 = r * float2(abs(sin(s8)), cos(s8)); float p8 = (g8.x * 3.0 + g8.y - R1 * 0.64) * 0.316; o = lay(o, float4(0.0, 0.0, 0.0, 0.0), ink(r - R1 * 0.72)); o = lay(o, float4(0.40, 0.35, 0.0, 0.0), ink(abs(r - R1 * 0.72) - 0.4)); o = lay(o, float4(0.36, 0.0, 0.65, 0.0), ink(p8)); o = lay(o, float4(s4 > 0.0 ? 0.62 : 0.36, s4 > 0.0 ? 0.85 : 0.4, 0.0, 0.0), ink(p4)); }
+  float2 sh = q - float2(84.0, 92.0); float hull = max(max(-sh.y - 1.2 - 0.02 * sh.x * sh.x, sh.y - 2.2), abs(sh.x) - 7.5 + 0.5 * max(sh.y, 0.0)); float sails = min(max(abs(sh.y + 7.0) - 4.6, abs(sh.x + 2.6 - 0.7 * (1.0 - (sh.y + 7.0) * (sh.y + 7.0) / 21.0)) - 2.1), max(abs(sh.y + 6.4) - 3.8, abs(sh.x - 3.0 - 0.7 * (1.0 - (sh.y + 6.4) * (sh.y + 6.4) / 15.0)) - 1.8)); o = lay(o, float4(0.0, 0.0, 0.0, 0.3), ink(min(hull, sails) - 0.7)); o = lay(o, float4(0.36, 0.0, 0.0, 0.0), ink(hull)); o = lay(o, float4(0.55, 0.0, 0.0, 0.0), ink(sails));
+  return o;
+}
+// Domes and the night between them: each is the shape the other leaves.
+float4 domes(float2 q) {
+  float2 S = float2(48.0, 96.0); float2 g = mod(q, S); float x = mod(g.x + 24.0, 48.0) - 24.0; float4 o = float4(0.0);
+  // The outline runs up the side of a dome to its point, and down the side of the next one hung upside down.
+  float ax = abs(x); float y = g.y; bool down = y > 48.0; float2 u = down ? float2(24.0 - ax, y - 48.0) : float2(ax, y); // u.y 0 at the point, 48 at the foot
+  float t = clamp(u.y / 48.0, 0.0, 1.0); float half0 = t < 0.62 ? 21.6 * pow(sin(PI * 0.5 * clamp(t / 0.62, 0.0, 1.0)), 1.9) * (1.0 + 0.10 * sin(PI * t / 0.62)) : 21.6 - 9.6 * smoothstep(0.62, 1.0, t); half0 = down ? half0 : half0; float hh = t < 0.62 ? half0 : half0; float inD = (hh - u.x); 
+  bool mine = inD > 0.0; float edge = abs(inD) * (t < 0.25 ? 0.62 : 0.80); float row = down ? 1.0 : 0.0; bool light1 = mine;
+  float2 v = mine ? u : float2(24.0 - u.x, 48.0 - u.y); float rib = 99.0; float half1 = max(mine ? hh : 24.0 - hh, 0.5); float a = mine ? asin(clamp((u.x) / half1, 0.0, 1.0)) : 0.0; 
+  if (mine) { o = float4(0.32 - 0.10 * a, 0.0, 0.0, 0.0); float f = near(a, 0.5236) * half1 * cos(min(a, 1.4)); o = lay(o, float4(0.46, 0.35, 0.0, 0.0), ink(max(f - 0.45, max(5.0 - u.y, u.y - 33.0)))); float bd = u.y - 35.0; o = lay(o, float4(0.48, 0.75, 0.0, 0.0), ink(abs(abs(bd - 2.4) - 2.6) - 0.5)); float2 z = float2(near(u.x, 5.0), bd - 2.4); o = lay(o, float4(0.44, 0.0, 0.95, 0.0), ink((abs(z.x) + abs(z.y) - 1.7) * 0.7)); float2 w = float2(near(u.x, 8.0), u.y - 47.0); float arch = w.y > -3.5 ? abs(w.x) - 2.3 : length(w + float2(0.0, 3.5)) - 2.3; o = lay(o, float4(0.02, 0.0, 0.0, 0.5), ink(max(arch, 41.0 - u.y) )); }
+  else { o = float4(0.04, 0.0, 0.0, 0.1); float2 c = float2(24.0 - u.x, u.y - 9.0); float st = (sqrt(abs(c.x) + 0.02) + sqrt(abs(c.y) + 0.02) - 2.2) * 1.3; o = lay(o, float4(0.50, 0.8, 0.0, 0.0), ink(st)); c = float2(24.0 - u.x - 7.0, u.y - 3.0); o = lay(o, float4(0.40, 0.3, 0.0, 0.0), ink(length(c) - 0.8)); }
+  o = lay(o, float4(0.58, 0.85, 0.0, 0.0), ink(edge - 0.75)); return o;
+}
+
+float burr(float2 q) {
+  float2 w = float2(grain(q * 0.045 + 3.0), grain(q * 0.045 + 19.0)) * 34.0 + float2(grain(q * 0.13), grain(q * 0.13 + 40.0)) * 9.0; float v = 0.5 + 0.5 * sin((q.x * 0.10 + q.y * 0.07) + w.x * 0.55 + w.y * 0.25); float fine = grain((q + w) * float2(0.9, 0.9)); float eyes = 0.0;
+  float2 g = floor(q / 15.0); for (int j = 0; j < 9; j++) { float2 c = g + float2(mod(float(j), 3.0) - 1.0, floor(float(j) / 3.0) - 1.0); if (hash(c + 5.0) < 0.42) { continue; } float2 e = (c + 0.2 + 0.6 * float2(hash(c), hash(c + 9.0))) * 15.0; float l = length((q - e) * float2(1.0, 1.25)); float r = 1.6 + 2.4 * hash(c + 2.0); eyes = max(eyes, exp(-l * l / (r * r)) * 0.9 + 0.32 * exp(-l / 7.0) * (0.5 + 0.5 * sin(l * 2.6))); }
+  return clamp(0.26 + 0.46 * v + 0.26 * fine - 0.62 * eyes, 0.0, 1.0);
+}
+
+float4 pattern(float2 q) {
+  if (paper > 39.5 && paper < 40.5) { return rollers(q); }
+  if (paper > 40.5 && paper < 41.5) { return birches(q); }
+  if (paper > 41.5 && paper < 42.5) { return ranges(q); }
+  if (paper > 42.5 && paper < 43.5) { return marbling(q); }
+  if (paper > 43.5 && paper < 44.5) { return arcades(q); }
+  if (paper > 44.5 && paper < 45.5) { return blocks(q); }
+  if (paper > 45.5 && paper < 46.5) { return tin(q); }
+  if (paper > 46.5 && paper < 47.5) { return velvet(q); }
+  if (paper > 47.5 && paper < 48.5) { return willow(q); }
+  if (paper > 48.5 && paper < 49.5) { return cane(q); }
+  if (paper > 49.5 && paper < 50.5) { return knit(q); }
+  if (paper > 50.5 && paper < 51.5) { return town(q); }
+  if (paper > 59.5 && paper < 60.5) { return coils(q); }
+  if (paper > 60.5 && paper < 61.5) { return bleak(q); }
+  if (paper > 61.5 && paper < 62.5) { return friezes(q); }
+  if (paper > 62.5 && paper < 63.5) { return prints(q); }
+  if (paper > 63.5 && paper < 64.5) { return seachart(q); }
+  if (paper > 64.5 && paper < 65.5) { return domes(q); }
+  if (paper > 65.5 && paper < 66.5) { return plateaus(q); }
+  if (paper > 66.5 && paper < 67.5) { return urithiru(q); }
+  if (paper < 0.5) { return stripes(q); }
+  if (paper < 1.5) { return damask(q); }
+  if (paper < 2.5) { return vines(q); }
+  if (paper < 3.5) { return peacock(q); }
+  if (paper < 4.5) { return trellis(q); }
+  if (paper < 5.5) { return heavens(q); }
+  if (paper < 8.5) { return tartan(q); }
+  if (paper < 9.5) { return bamboo(q); }
+  if (paper < 10.5) { return moorish(q); }
+  if (paper < 11.5) { return swallows(q); }
+  if (paper < 12.5) { return woodland(q); }
+  if (paper < 13.5) { return ginkgo(q); }
+  if (paper < 15.5) { return mists(q); }
+  if (paper < 16.5) { return plains(q); }
+  if (paper < 17.5) { return spores(q); }
+  if (paper < 18.5) { return chateau(q); }
+  if (paper < 19.5) { return valley(q); }
+  if (paper < 20.5) { return mills(q); }
+  if (paper < 21.5) { return leagues(q); }
+  if (paper < 22.5) { return bats(q); }
+  if (paper < 23.5) { return hearts(q); }
+  if (paper < 24.5) { return donuts(q); }
+  if (paper < 25.5) { return boxes(q); }
+  if (paper < 26.5) { return deeps(q); }
+  if (paper < 27.5) { return ravens(q); }
+  if (paper < 28.5) { return troy(q); }
+  if (paper < 29.5) { return sleuth(q); }
+  if (paper < 30.5) { return chart(q); }
+  return nights(q);
+}
+
+// Wood, its grain along x. 0 dark to 1 light.
+float timber(float2 q, float s) {
+  float warp = grain(q * float2(0.010, 0.05) + s) * 9.0 + grain(q * float2(0.028, 0.11) + s * 2.0) * 3.0;
+  float rings = 0.5 + 0.5 * sin(q.y * 0.55 + warp * 2.1);
+  float pores = grain(q * float2(0.045, 2.4) + s * 3.0); float fine = grain(q * float2(0.16, 4.5) + s);
+  return clamp(0.18 + 0.42 * rings + 0.34 * pores * pores + 0.18 * fine, 0.0, 1.0);
+}
+
+half4 main(float2 p) {
+  float2 q = p / scale + origin;
+  if (paper < 5.5 || (paper > 7.5 && paper < 13.5) || paper > 14.5) {
+    float4 f = pattern(q);
+    return half4(half3(clamp(float3(0.25 + 0.75 * f.x - 0.25 * f.w, f.y, f.z), 0.0, 1.0)), 1.0);
+  }
+  float soft = grain(q * float2(1.3, 0.35)) * 0.6 + grain(q * float2(0.9, 0.9) + 30.0) * 0.4;
+  if (paper > 13.5 && paper < 14.5) { return half4(half3(float3(burr(q), 1.0, soft)), 1.0); }
+  if (paper < 6.5) { return half4(half3(float3(timber(q, 4.0), 1.0, soft)), 1.0); }
+  float kx = floor(q.x / 170.0); float2 k = float2(q.x - (kx + 0.25 + 0.5 * hash(float2(kx, 5.0))) * 170.0, (q.y - 12.0) * 1.7); float kd = length(k * float2(0.55, 1.0));
+  float t = timber(float2(q.x, q.y + 40.0 + 13.0 * exp(-kd * kd / 60.0) * sign(k.y)), 7.0);
+  float m = (1.0 - 0.62 * exp(-kd * kd / 9.0)) * (1.0 - 0.18 * (0.5 + 0.5 * sin(kd * 2.2)) * exp(-kd / 7.0));
+  float crack = abs(q.y - 16.0 - 4.8 * (grain(float2(q.x * 0.03, 11.0)) - 0.5));
+  m *= 1.0 - 0.55 * ink(crack - 0.35) * smoothstep(0.55, 0.7, grain(float2(q.x * 0.012, 21.0)));
+  return half4(half3(float3(t, m, soft)), 1.0);
+}

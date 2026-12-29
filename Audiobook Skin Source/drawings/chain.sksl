@@ -1,0 +1,39 @@
+// A beaded metal pull chain, lit by the bulbs above it: bright by the rim, dimmer towards the knob, dark with the lamp out.
+// 14 wide and 46 high whatever the node's size.
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float light;
+uniform float4 gilt;
+uniform float side;   // which way the bulbs are: 1 to the right, -1 to the left
+
+half4 ball(float2 q, float r, float aa, float reach) {
+  float2 n = q / r;
+  float rr = dot(n, n);
+  float a = clamp((r - length(q)) / aa + 0.5, 0.0, 1.0);
+  float3 dir = float3(n, sqrt(max(1.0 - rr, 0.0)));
+  float lamp = max(dot(dir, normalize(float3(side * 0.55, -0.75, 0.35))), 0.0);
+  float shine = pow(max(dot(dir, normalize(float3(side * 0.40, -0.55, 0.75))), 0.0), 22.0);
+  float3 brass = gilt.rgb * 0.93;
+  float3 c = brass * (0.075 + 0.05 * dir.z);                                    // what's left of the room with the lamp out
+  c += brass * float3(1.05, 0.95, 0.78) * light * reach * (0.38 + 1.35 * lamp);
+  c += float3(1.0, 0.88, 0.62) * shine * light * reach * 0.75;
+  return half4(half3(clamp(c, 0.0, 1.0) * a), a);
+}
+half4 main(float2 p) {
+  float k = resolution.x / 14.0;
+  float2 q = p / k;
+  float aa = 1.0 / max(k * pixelRatio, 0.5);
+  float x = q.x - 7.0;
+  float reach = 1.0 / (1.0 + pow(max(q.y, 0.0) / 46.0, 2.0));
+  half4 o = half4(0.0);
+  // The wire through the beads.
+  float wire = clamp((0.35 - abs(x)) / aa + 0.5, 0.0, 1.0) * step(q.y, 36.0);
+  o = half4(half3(gilt.rgb * 0.48 * (0.10 + 0.55 * light * reach) * wire), wire);
+  if (q.y < 35.0) {
+    float i = floor(q.y / 2.9);
+    half4 b = ball(float2(x, q.y - (i + 0.5) * 2.9), 1.3, aa, reach);
+    o = b + o * (1.0 - b.a);
+  }
+  half4 b = ball(float2(x, q.y - 38.6), 4.0, aa, reach);
+  return b + o * (1.0 - b.a);
+}

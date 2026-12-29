@@ -1,0 +1,109 @@
+// The seek bar: a very long book seen from its fore-edge, lying open where the listener is.
+// The pages already heard have a sprayed edge in the lamp's colour; the ones to come are bare paper.
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float at;        // 0-1 along the track
+uniform float turn;      // counts pages turned; between whole numbers a page is in the air
+uniform float shade;     // the room's light
+uniform float4 spray;
+uniform float4 board;
+
+float hash(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+float arch(float u) { return sin(pow(clamp(u, 0.0, 1.0), 0.55) * 2.3); }
+half4 main(float2 p) {
+  float w = resolution.x;
+  float top = 22.0;
+  float foot = 50.0;
+  // Both pages are always whole: the fold runs from one page in from the left to one in from the right, and the
+  // seek control over it is inset by the same 49 points, so the fold stays under the finger.
+  float cx = mix(49.0, w - 49.0, clamp(at, 0.0, 1.0));
+  float3 paper = float3(0.93, 0.885, 0.79);
+  float4 o = float4(0.0);
+
+  // The open pages push the closed ones aside. A page's outer edge leans out from foot to head, and the leaves next to
+  // it take the same lean and the same height, easing back to upright and level further along.
+  float side = p.x < cx ? -1.0 : 1.0;
+  float e0 = abs(p.x - cx);
+  float low = clamp((p.y - (top - 12.2)) / (foot - top + 11.7), 0.0, 1.0);
+  float slope = 9.0 * pow(low, 1.4);
+  float pw = 46.0 - slope;
+  float d = max(e0 - pw, 0.0);
+  float fan = exp(-d / 32.0);
+  // 12.2 high and 44 long: the height and the slope at which the arch of an open page arrives here.
+  float swell = exp(-max(e0 - 46.0, 0.0) / 44.0);
+  float crown = top - 12.2 * swell;
+  float base = foot - 0.5 * swell;
+  // Where the book ends on this side. Far from the fold that's upright; close to it, it leans over with the open page.
+  float px = max(pixelRatio, 1.0);
+  float span = side < 0.0 ? cx : w - cx;
+  float bound = span - slope * exp(-max(span - 49.0, 0.0) / 32.0);
+  if (e0 >= pw - 1.0 && e0 < bound - 1.5 && p.y >= crown && p.y <= base) {
+    float s = cx + side * (e0 + slope * fan - 16.0 * fan);
+    float leaf = hash(floor(s * 0.75));
+    float deep = hash(floor(s * 0.75) + 40.0);
+    float edge = 0.66 + 0.26 * leaf;
+    float near = exp(-d / 11.0);
+    float3 c = paper * mix(edge, 0.88 + 0.12 * leaf, near);
+    c *= deep > 0.86 ? mix(0.66, 0.80, near) : 1.0;
+    // The spray is on the edges, so it thins out where the leaves fan open and show their faces.
+    float heard = side < 0.0 ? 0.80 * (1.0 - 0.85 * near) * smoothstep(0.0, 0.01, at) : 0.0;
+    c = mix(c, spray.rgb * (0.60 + 0.42 * leaf), heard);
+    c *= 0.80 + 0.20 * smoothstep(base, crown, p.y);
+    c *= 1.0 - 0.20 * exp(-d / 1.3);
+    c *= 0.84 + 0.16 * smoothstep(0.0, 1.3, p.y - crown);
+    o = float4(c, 1.0);
+  }
+  // The boards at either end, lifted with the pages.
+  // They lean as the pages do, and their corners are round.
+  float2 bq = float2(abs(e0 - bound + 1.5) - 1.5, max(crown - 2.5 - p.y, p.y - foot - 1.5)) + 1.4;
+  float bd = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0) - 1.4;
+  float ba = clamp(0.5 - bd * px, 0.0, 1.0);
+  float round0 = clamp((bound - e0) / 3.0, 0.0, 1.0);
+  o = mix(o, float4(board.rgb * (0.70 + 0.45 * sin(round0 * 3.14159)), 1.0), ba);
+
+  // The open pages, arched up out of the block.
+  float u = e0 / pw;
+  if (u <= 1.0) {
+    float a = arch(u);
+    float y0 = top - 1.0 - 15.0 * a;
+    float y1 = foot + 2.5 - 4.0 * a;
+    if (p.y >= y0 && p.y <= y1) {
+      float v = (p.y - y0) / (y1 - y0);
+      float3 c = paper * (0.74 + 0.30 * smoothstep(0.0, 0.42, u)) * (1.0 - 0.10 * smoothstep(0.75, 1.0, u));
+      // Lines of print, each its own words.
+      float row = floor(v * 7.0);
+      float rv = fract(v * 7.0);
+      if (row > 0.5 && row < 5.9 && u > 0.17 && u < 0.88) {
+        float page = floor(turn + 0.5) * 7.0 + (side > 0.0 ? 3.0 : 0.0);
+        float word = hash(floor(u * 13.0 + hash(row + page) * 5.0) + row * 17.0 + page);
+        float ends = row > 4.5 ? 0.55 : 0.88;
+        float inkIt = step(0.24, word) * step(u, ends) * smoothstep(0.25, 0.42, rv) * (1.0 - smoothstep(0.55, 0.72, rv));
+        c = mix(c, float3(0.24, 0.19, 0.15), inkIt * 0.62);
+      }
+      c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.07, u));
+      float rim = min(p.y - y0, y1 - p.y);
+      c *= 0.80 + 0.20 * smoothstep(0.0, 1.3, rim);
+      o = float4(c, 1.0);
+    }
+  }
+  // A page in the air, going over from right to left (or back again).
+  float f = fract(turn);
+  if (f > 0.004 && f < 0.996) {
+    float reach = cos(f * 3.14159);
+    float fw = pw * abs(reach);
+    float e = (p.x - cx) * (reach > 0.0 ? 1.0 : -1.0);
+    if (fw > 0.6 && e >= 0.0 && e <= fw) {
+      float q = e / fw;
+      float lift = sin(f * 3.14159);
+      float y0 = top - 1.0 - (15.0 * arch(q) * (1.0 - 0.4 * lift) + 6.0 * lift * q);
+      float y1 = foot + 2.5 - (4.0 * arch(q) + 5.0 * lift * q);
+      if (p.y >= y0 && p.y <= y1) {
+        float3 c = paper * (reach > 0.0 ? 1.0 : 0.88) * (0.80 + 0.24 * q);
+        c *= 0.78 + 0.22 * smoothstep(0.0, 1.4, fw - e);
+        o = float4(c, 1.0);
+      }
+    }
+  }
+  o.rgb *= shade;
+  return half4(o);
+}

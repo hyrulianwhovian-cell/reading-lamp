@@ -1,0 +1,62 @@
+    }
+
+    // Each pane its own piece of streaky glass.
+    float own = hash(id * 1.37 + seed * 11.0);
+    float streak = soft(spin(at, own * 6.28) * float2(0.10, 0.42) + own * 40.0);
+    c *= 0.80 + 0.22 * own + 0.26 * (streak - 0.35);
+    c = mix(c, cream, 0.16 * smoothstep(0.62, 0.95, streak));
+    // Two bulbs behind it, and the curve of the dome.
+    float round1 = cos(turnA);
+    float2 h1 = float2((abs(x) - 24.0) / 36.0, (q.y - 74.0) / 27.0);
+    float hot = exp(-dot(h1, h1));
+    float pale = min(c.r, min(c.g, c.b));
+    float3 lit = c * (0.36 + 0.26 * round1 + 0.85 * hot) * float3(1.04, 0.99, 0.92);
+    lit = mix(lit, float3(1.0, 0.95, 0.80), hot * (0.12 + 0.68 * smoothstep(0.35, 0.75, pale)));
+    float3 off1 = c * (0.10 + 0.09 * round1);
+    c = mix(off1, lit, light);
+    if (jewel > 0.0) { c *= 0.80 + 0.45 * smoothstep(0.1, 0.9, jewel); }
+    // The lead.
+    float lead = max(0.62, 0.85 * aa);
+    float near = d * mix(max(round1, 0.15), 1.0, 0.45);
+    float3 came = float3(0.060, 0.045, 0.035) + float3(0.10, 0.07, 0.04) * hot * light;
+    c = mix(came, c, smoothstep(lead - aa * 0.6, lead + aa * 0.9, near));
+    // A lead along the outline, which tidies the slivers there, and the cap's shadow on the glass.
+    c = mix(came, c, smoothstep(0.35, 1.35 + aa, inside));
+    c *= 1.0 - 0.55 * exp(-max(q.y - capEdge(x), 0.0) / 2.2);
+    // A window's gleam on its shoulder.
+    float2 gl = float2((x + 46.0 - (q.y - 52.0) * -0.55) / 5.0, (q.y - 52.0) / 13.0);
+    c += 0.07 * exp(-dot(gl, gl)) * (0.4 + 0.6 * light);
+    float cover = clamp(inside / aa + 0.5, 0.0, 1.0);
+    o = float4(clamp(c, 0.0, 1.0) * cover, cover);
+  }
+
+  // Metal: the cap and its knob, and the ring round the rim.
+  float3 bronze = metal.rgb * (0.30 + 0.70 * light);
+  float3 sheen = metal.rgb / max(metal.r, max(metal.g, metal.b)) * mix(0.55, 1.0, smoothstep(0.10, 0.28, metal.r));
+  // The cap is the top of the dome in metal: its outline is the dome's, drawn up in a hollow curve to the knob, and it
+  // ends in scallops over the first row of tiles.
+  float edge = capEdge(x);
+  float flare = 3.0 + 14.5 * pow(clamp((q.y - 19.0) / 7.0, 0.0, 1.0), 2.2);
+  float capW = q.y < 26.0 ? flare : max(hw + 0.9, 17.5);
+  float cap = min(min(q.y - 19.0, edge - q.y), (capW - abs(x)) * (q.y < 26.0 ? 0.55 : 0.45));
+  float knob = max(4.6 - length(float2(x, (q.y - 18.5) * 1.15)), 2.7 - length(float2(x, q.y - 12.6)));
+  knob = max(knob, min(1.5 - abs(x), min(q.y - 6.0, 24.0 - q.y)));
+  float ring = min(84.0 - abs(x), 1.7 - abs(q.y - 99.2));
+  float metal = max(ring, max(cap, knob));
+  float ma = clamp(metal / aa + 0.5, 0.0, 1.0);
+  if (ma > 0.0) {
+    float across = ring > 0.0 ? x / 84.0 : x / (cap > knob ? max(capW, 6.0) : 5.0);
+    float3 c = bronze * (0.38 + 0.72 * exp(-(across + 0.25) * (across + 0.25) * 4.84));
+    if (cap > knob && ring < 0.0) {
+      // Fluted like the scallops, darker up under the knob, with the glow of the glass caught along its lip.
+      float flute = abs(cos(asin(clamp(across, -1.0, 1.0)) * 5.5));
+      c *= (0.72 + 0.34 * flute) * (0.60 + 0.40 * smoothstep(19.0, 29.0, q.y));
+      c += sheen * float3(0.46, 0.40, 0.28) * light * (1.0 - smoothstep(0.3, 1.5, edge - q.y)) * (1.0 - 0.6 * across * across);
+    }
+    c += ring > 0.0 ? sheen * float3(0.34, 0.305, 0.215) * light * smoothstep(99.0, 100.6, q.y) * (1.0 - 0.7 * across * across) : float3(0.0);
+    o = float4(mix(o.rgb, c, ma), max(o.a, ma));
+    o.rgb = min(o.rgb, float3(o.a));
+  }
+  return half4(o);
+}
+

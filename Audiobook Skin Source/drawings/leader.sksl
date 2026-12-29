@@ -1,0 +1,9 @@
+// The dots between a chapter and its length.
+uniform float2 resolution;
+uniform float4 dot4;
+half4 main(float2 p) {
+  float x = mod(p.x, 7.0) - 3.5;
+  float d = length(float2(x, p.y - resolution.y * 0.5));
+  float a = (1.0 - smoothstep(0.5, 1.2, d)) * dot4.a;
+  return half4(half3(dot4.rgb * a), a);
+}

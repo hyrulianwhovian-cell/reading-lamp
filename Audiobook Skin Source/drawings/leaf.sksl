@@ -1,0 +1,69 @@
+// What the contents are written on: 1 a leaf of an old book, 2 a library card, 3 the panelling under the shelf,
+// 4 the book's own cloth, tooled, 5 a slate, 6 a chart of the stars, 7 a page of a ledger.
+uniform float2 resolution;
+uniform float leaf;
+uniform float dark;
+uniform float beside;
+uniform float grey;
+uniform float4 accent;
+uniform float4 gilt;
+uniform float4 cloth;
+uniform shader room;
+float hash(float2 q) { float3 v = fract(q.xyx * 0.1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+float noise(float2 q) { float2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x), mix(hash(i + float2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+float cov(float d) { return clamp(0.5 - d * 2.0, 0.0, 1.0); }
+float box(float2 q, float2 h, float r) { float2 e = abs(q) - h + r; return length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - r; }
+float3 plank(float2 q) { return room.eval(float2(2.0, 2.0) + float2(abs(mod(q.x + 200.0, 800.0) - 400.0) * 1.998, abs(mod(q.y, 192.0) - 96.0) * 1.99)).rgb; }
+float3 wood(float2 q, float deep) { float t = plank(q).r; float3 c = mix(float3(0.15, 0.08, 0.05), float3(0.33, 0.19, 0.115), t) * deep; return mix(c, float3(dot(c, float3(0.3, 0.59, 0.11))) * float3(1.0, 0.95, 0.92), grey * 0.62); }
+float2 spot46(float2 i) { return (i + 0.15 + 0.7 * float2(hash(i), hash(i + 17.0))) * 46.0; }
+half4 main(float2 p) {
+  float2 s = resolution; float2 m = s * 0.5; float3 c; float edge = min(min(p.x, s.x - p.x), min(p.y, s.y - p.y));
+  float lamp = exp(-dot((p - float2(beside > 0.5 ? 0.0 : m.x, 0.0)) / float2(620.0, 760.0), (p - float2(beside > 0.5 ? 0.0 : m.x, 0.0)) / float2(620.0, 760.0)));
+  if (leaf < 1.5) {
+    // Old paper: fibres, a little foxing, browner to its edges; the leaves under it at the left, and a printed frame.
+    float f = noise(p * float2(0.9, 0.35)) * 0.5 + noise(p * 2.2) * 0.5; float blot = smoothstep(0.62, 0.95, noise(p * 0.021 + 7.0));
+    c = mix(float3(0.80, 0.70, 0.53), float3(0.925, 0.86, 0.725), smoothstep(-10.0, 95.0, edge + 26.0 * noise(p * 0.03))); c *= 0.965 + 0.05 * f; c = mix(c, float3(0.74, 0.60, 0.42), blot * 0.16);
+    float leaves = 11.0; if (p.x < leaves) { c *= 0.62 + 0.34 * abs(fract(p.x / 2.75) - 0.35); } else { c *= 1.0 - 0.36 * exp(-(p.x - leaves) / 9.0); }
+    float2 q = p - m - float2(4.0, 0.0); float d = box(q, m - float2(20.0, 16.0), 0.0); float3 inkc = float3(0.42, 0.25, 0.14);
+    float2 k = abs(q) - (m - float2(20.0, 16.0)); float cut = length(k) - 15.0;           // the corners turn in round a flower
+    float a = max(cov(abs(d) - 0.55), 0.7 * cov(abs(d + 4.0) - 0.25)) * (1.0 - cov(cut)); a = max(a, cov(abs(cut) - 0.5) * step(d, 0.0)); a = max(a, 0.7 * cov(abs(cut - 4.0) - 0.25) * step(d, -4.0));
+    float2 b = k + 5.6; float an = atan(b.y, b.x); a = max(a, cov(length(b) - 2.3 - 1.9 * abs(cos(an * 2.0))) * (1.0 - cov(length(b) - 1.0)));
+    c = mix(c, inkc, a * 0.75); c *= 0.90 + 0.12 * lamp;
+  } else if (leaf < 2.5) {
+    // A buff card, printed and ruled, lying on the wood.
+    c = wood(p, 0.62); float2 h = m - float2(12.0, 12.0); float d = box(p - m, h, 9.0); c *= 1.0 - 0.55 * exp(-max(box(p - m - float2(2.0, 4.0), h, 9.0), 0.0) / 7.0);
+    float3 card = float3(0.905, 0.835, 0.675) * (0.955 + 0.05 * noise(p * 1.7) + 0.03 * noise(p * float2(0.2, 2.5))); card *= 1.0 - 0.10 * exp(d / 9.0); card = mix(card, float3(0.70, 0.56, 0.38), 0.14 * smoothstep(0.6, 0.95, noise(p * 0.017 + 3.0)));
+    card = mix(card, float3(0.99, 0.95, 0.84), 0.5 * cov(abs(d + 1.0) - 0.4) * step(p.y, m.y)); card *= 0.92 + 0.10 * lamp;
+    float hole = length(p - float2(m.x, 26.0)) - 5.5; c = mix(c, card, cov(d) * (1.0 - cov(hole))); c *= 1.0 - 0.35 * cov(abs(hole + 1.0) - 1.0) * step(p.y, 26.0);
+  } else if (leaf > 3.5 && leaf < 4.5) {
+    // Bookcloth in the cover's colour, woven, with a tooled border and a fan in each corner.
+    float l = dot(cloth.rgb, float3(0.3, 0.59, 0.11)); float3 k = cloth.rgb * min(0.17 / max(l, 0.02), 1.0) + 0.012; float wv = 0.5 + 0.25 * sin(p.x * 3.3) * (0.7 + 0.6 * noise(p * float2(0.4, 1.6))) + 0.25 * sin(p.y * 3.3) * (0.7 + 0.6 * noise(p * float2(1.6, 0.4))); c = k * (0.78 + 0.36 * wv) * (0.75 + 0.55 * lamp); c *= 1.0 - 0.45 * exp(-edge / 7.0);
+    float2 h = m - 12.0; float d = box(p - m, h, 0.0); float2 kq = h - abs(p - m); float a = max(cov(abs(d) - 0.9), cov(abs(d + 3.2) - 0.3)); float r = length(kq); float an = atan(kq.y, kq.x); float in1 = step(0.0, min(kq.x, kq.y)); a = max(a, in1 * cov(abs(r - 24.0) - 0.45)); a = max(a, in1 * step(6.0, r) * step(r, 24.0) * cov((abs(fract(an / 0.2618 + 0.5) - 0.5)) * 0.2618 * r - 0.35)); a = max(a, in1 * cov(length(float2(r - 28.0, (fract(an / 0.2618) - 0.5) * 0.2618 * 28.0)) - 1.2));
+    c = mix(c, gilt.rgb * (0.62 + 0.42 * lamp) * (0.90 + 0.14 * noise(p * 1.4)), a * 0.92);
+  } else if (leaf > 4.5 && leaf < 5.5) {
+    // A school slate in its wooden frame, not quite wiped clean.
+    float2 h = m - float2(14.0, 14.0); float d = box(p - m, h, 3.0); float g = plank(abs(p.x - m.x) > h.x ? p.yx : p).r; c = mix(float3(0.42, 0.27, 0.15), float3(0.68, 0.48, 0.29), g) * (0.55 + 0.40 * lamp); c = mix(c, float3(dot(c, float3(0.3, 0.59, 0.11))), grey * 0.5); c *= 1.0 - 0.45 * exp(-max(d, 0.0) / 2.0);
+    float smear = noise(p * float2(0.012, 0.05) + 3.0) * noise(p * float2(0.05, 0.6)); float3 s1 = float3(0.125, 0.145, 0.15) * (0.92 + 0.16 * noise(p * 1.1)) + 0.075 * smear; s1 *= (0.85 + 0.30 * lamp) * (1.0 - 0.45 * exp(d / 5.0)); c = mix(c, s1, cov(d));
+  } else if (leaf > 5.5 && leaf < 6.5) {
+    // The night sky, charted: rings, stars, and lines between some of them.
+    c = mix(float3(0.040, 0.062, 0.135), float3(0.075, 0.115, 0.215), noise(p * 0.012 + 5.0)) * (0.85 + 0.35 * lamp) * (0.95 + 0.08 * noise(p * 1.3)); float3 ink1 = mix(gilt.rgb, float3(0.86, 0.84, 0.76), 0.35); float2 o = float2(s.x * 0.5, min(s.y * 0.46, 420.0)); float r = length(p - o); float a = 0.0; float ang = atan(p.y - o.y, p.x - o.x);
+    a = max(a, 0.22 * cov(abs(mod(r, 86.0) - 43.0) - 0.3) * step(30.0, r)); a = max(a, 0.16 * cov(abs(fract(ang / 0.5236) - 0.5) * 0.5236 * r - 0.3) * step(43.0, r)); 
+    // A star in every square, and a line from some of them to the next along.
+    float2 g = floor(p / 46.0); float2 at = spot46(g); float hz = fract(at.x * 7.31 + at.y * 3.17); float z = 0.7 + 1.5 * hz * hz; float2 u = abs(p - at); a = max(a, max(0.62 * cov((sqrt(u.x + 0.02) + sqrt(u.y + 0.02)) * 1.2 - sqrt(z) * 1.75), 0.5 * cov(length(u) - z * 0.55)));
+    float right = step(at.x, p.x); float2 i = g + float2(right - 1.0, 0.0);
+    if (hash(i + 31.0) > 0.42) { float2 n = spot46(g + float2(right * 2.0 - 1.0, 0.0)); float2 e = n - at; float2 q = p - at; float len = length(e); float t = clamp(dot(q, e) / (len * len), 0.0, 1.0); a = max(a, 0.30 * cov(length(q - e * t) - 0.3) * step(5.0, t * len) * step(5.0, (1.0 - t) * len)); }
+    float d = box(p - m, m - 11.0, 0.0); a *= cov(d + 7.0) * 0.62; a = max(a, max(0.85 * cov(abs(d) - 0.6), 0.7 * cov(abs(d + 7.0) - 0.3))); float along = abs(p.x - m.x) > m.x - 18.5 ? p.y : p.x; a = max(a, 0.6 * cov(abs(d + 3.5) - 3.5) * cov(abs(mod(along, 12.0) - 6.0) - 0.35)); c = mix(c, ink1 * (0.65 + 0.35 * lamp), a);
+  } else if (leaf > 6.5) {
+    // Ledger paper: pale green, a red margin either side, and a marbled edge down the left.
+    c = float3(0.845, 0.875, 0.775) * (0.965 + 0.05 * noise(p * 1.8) + 0.02 * noise(p * float2(0.3, 2.0))); c = mix(c, float3(0.72, 0.68, 0.50), 0.30 * smoothstep(60.0, -10.0, edge + 20.0 * noise(p * 0.03))); float red = min(min(abs(p.x - 27.0), abs(p.x - 29.6)), min(abs(s.x - 23.0 - p.x), abs(s.x - 25.6 - p.x))) - 0.35; c = mix(c, float3(0.74, 0.25, 0.22), cov(red) * 0.6);
+    float w = p.y * 0.05 + 1.4 * sin(p.x * 0.35 + 1.2 * sin(p.y * 0.045)) + 0.7 * sin(p.y * 0.13); float f = fract(w); float l = dot(accent.rgb, float3(0.3, 0.59, 0.11)); float3 mb = f < 0.40 ? accent.rgb * 0.55 : (f < 0.52 ? gilt.rgb * 0.8 : (f < 0.80 ? float3(0.80, 0.74, 0.62) : cloth.rgb * 0.5 + 0.06)); float strip = 10.0; c = p.x < strip ? mb * (0.55 + 0.45 * smoothstep(0.0, 4.0, p.x)) * (1.0 - 0.4 * smoothstep(strip - 2.5, strip, p.x)) : c * (1.0 - 0.32 * exp(-(p.x - strip) / 5.0)); c *= 0.90 + 0.12 * lamp;
+  } else {
+    // A long sunk panel in the wainscot, with a line of the lamp's metal let into it.
+    c = wood(p, 0.70); float2 h = m - float2(15.0, 15.0); float d = box(p - m, h, 2.0); float2 q = p - m; float up = abs(q.x) - h.x > abs(q.y) - h.y ? sign(q.x) * 0.45 : sign(q.y);
+    float bevel = cov(d) * (1.0 - cov(d + 7.0)); c = mix(c, wood(p.yx, 0.62) * (1.0 + 0.55 * up), bevel); c = mix(c, wood(p + 60.0, 0.46), cov(d + 7.0)); c *= 1.0 - 0.5 * cov(abs(d + 7.4) - 0.6); c *= 1.0 - 0.35 * cov(abs(d) - 0.7);
+    float line = cov(abs(box(p - m, h - 9.5, 0.0)) - 0.55); float2 k = abs(q) - h + 9.5; float dia = abs(k.x) + abs(k.y) - 4.6; line = max(line * step(8.0, length(k)), cov(dia) * (1.0 - cov(dia + 2.0)));
+    c *= 0.72 + 0.50 * lamp; c = mix(c, gilt.rgb * (0.55 + 0.35 * lamp), line * 0.85);
+  }
+  c *= mix(1.0, leaf < 2.5 || leaf > 6.5 ? 0.075 : 0.45, dark);
+  return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+}

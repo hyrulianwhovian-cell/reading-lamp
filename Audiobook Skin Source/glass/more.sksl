@@ -1,0 +1,11 @@
+// Waves in front of each other, n rows of them from top down.
+void water(float a, float b, float n, float top, float gap, float3 lo, float3 hi, inout float d, inout float id, inout float3 c, inout float jewel) {
+  for (int j = 0; j < 4; j++) { float v = float(j); if (v > n - 0.5) { break; } float y = top - v * gap + 2.2 * sin(6.28318 * (a / 39.8 + v * 0.37)) + 0.9 * sin(6.28318 * (a / 19.9 + v * 0.21)); float over = y - b;
+    if (over > 0.0) { float cut = a / 31.83 + v * 0.43 + over * 0.012; d = min(over, min((0.5 - abs(fract(cut) - 0.5)) * 31.83, b - 7.0)); jewel = 0.0; id = floor(cut) * 5.0 + v * 57.0 + 7.0; c = mix(lo, hi, 0.25 * v + 0.35 * hash(id)); } else { d = min(d, -over); } }
+}
+// How far from the nearest of a run of evenly spaced lines.
+float lines(float x, float gap) { return (0.5 - abs(fract(x / gap) - 0.5)) * gap; }
+float oval(float2 q, float2 r) { float f = length(q / r); return f < 0.05 ? min(r.x, r.y) : f * (1.0 - f) / length(q / (r * r)); }
+// Rays from a point, st apart: how far to the nearest line between them, and which one this is.
+float2 rays(float2 z, float st) { float an = atan(z.x, z.y); float f = floor(an / st + 0.5); return float2(length(z) * sin(st * 0.5 - abs(an - f * st)), f); }
+float quad(float2 q, float2 h) { float2 e = h - abs(q); return min(e.x, e.y); }

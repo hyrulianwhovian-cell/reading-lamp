@@ -1,0 +1,23 @@
+// A track's rating in the contents, in the listener's own style: five stars, half stars, or a heart. Outlines alone mean it's still to rate.
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float rating;     // 0-10, below 0 unrated
+uniform float love;       // 1: a heart rather than stars
+uniform float4 lit;
+uniform float4 line;
+float cov(float d) { return clamp(0.5 - d * max(pixelRatio, 1.0), 0.0, 1.0); }
+float star(float2 q, float r) {
+  float a = atan(q.x, -q.y); float s = 6.2831853 / 5.0; a = abs(mod(a + s * 0.5, s) - s * 0.5); float2 v = length(q) * float2(cos(a), sin(a));
+  float2 tip = float2(r, 0.0); float2 dent = r * 0.46 * float2(cos(s * 0.5), sin(s * 0.5)); float2 e = dent - tip; float2 n = normalize(float2(e.y, -e.x)); return dot(v - tip, n) * (dot(tip, n) > 0.0 ? 1.0 : -1.0);
+}
+float heart(float2 q, float r) { q = float2(abs(q.x), 0.62 * r - q.y) / (1.72 * r); q.y += 0.12; float d = q.x + q.y > 1.0 ? length(q - float2(0.25, 0.75)) - 0.35355 : min(length(q - float2(0.0, 1.0)), length(q - 0.5 * max(q.x + q.y, 0.0))) * sign(q.x - q.y); return d * 1.72 * r; }
+half4 main(float2 p) {
+  float h = resolution.y; float r = h * 0.46; float4 o = float4(0.0); float fill = 0.0; float d;
+  if (love > 0.5) { d = heart(p - float2(resolution.x - h * 0.5, h * 0.5), r); fill = rating >= 10.0 ? 1.0 : 0.0; if (rating >= 0.0 && rating < 5.0) { d = max(d, 0.7 - abs(p.x - resolution.x + h * 0.5 + 1.2 * sin(p.y * 1.4))); fill = 1.0; } }
+  else {
+    float w = resolution.x / 5.0; float i = floor(p.x / w); d = star(float2(p.x - (i + 0.5) * w, p.y - h * 0.53), r);
+    float got = clamp(rating * 0.5 - i, 0.0, 1.0); fill = got > 0.99 ? 1.0 : (got > 0.01 ? step(p.x, (i + 0.5) * w) : 0.0);
+  }
+  float edge = cov(abs(d + 0.45) - 0.38) * line.a; o = float4(line.rgb * edge, edge); float a = cov(d) * fill * lit.a; o = o * (1.0 - a) + float4(lit.rgb * a, a);
+  return half4(o);
+}

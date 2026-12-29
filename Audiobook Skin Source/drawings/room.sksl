@@ -1,0 +1,224 @@
+// The room: papered wall, the lamp's light on it, the shelf the book stands on, and what's under it.
+uniform float2 resolution;
+uniform float4 wall;
+uniform float4 accent;
+uniform float light;
+uniform float lampCx;
+uniform float lampCy;
+uniform float wallCx;
+uniform float lampHalf;
+uniform float shelfTop;
+uniform float lean;
+uniform float bookL;
+uniform float bookR;
+uniform float sheetW;     // the picture of it: how big, and where in room.webp
+uniform float sheetH;
+uniform float sheetX;
+uniform float sheetY;
+uniform float paper;      // which wallpaper
+uniform float shelf;      // which shelf
+uniform float front;      // the shelf's front is this many times flatter, where the seek bar needs the room
+uniform float back;       // how far the top of the shelf runs up behind its front, to the wall
+uniform float bookD;      // how deep the book is
+uniform float air;        // how far it is off the shelf
+uniform float4 gilt;      // the metal in the paper and on the shelf, as the lamp's
+uniform float grey;       // the cover is black and white: a cooler light and ebonised wood
+uniform shader room;
+
+const float PI = 3.14159265;
+float hash(float2 q) { float3 v = fract(float3(q.x, q.y, q.x) * 0.1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+float cone(float2 q) {
+  float dy = q.y - lampCy; float d = max(dy, 0.0); float hw = lampHalf + d * 0.6;
+  float e = abs(q.x - lampCx + d * lean * 1.4) / hw;
+  return (1.0 - smoothstep(0.40, 1.35, e)) / (1.0 + d * d / 160000.0) * smoothstep(-4.0, 26.0, dy);
+}
+float ink(float d) { return clamp(0.5 - d * 1.6, 0.0, 1.0); }          // inside a shape, d < 0
+// The patterns are pictures, drawn beforehand, so the wall and the wood cost a lookup or two a pixel. Two pixels a point.
+// Papers: red the figure's tone, green gilt, blue the cover's accent.
+float3 look(float2 q, float2 size, float2 at) { return room.eval(at + mod(q, size) * 2.0).rgb; }
+// One of the 26 signs: 0 to 15 the metals, 16 to 25 the surges. How far inside it u is (-1 to 1 across, y down).
+float sign1(float2 u, float i) {
+  float k = floor((i + 0.5) / 3.0); float m = i - 3.0 * k; float3 t = float3(room.eval(float2(66.0 + 129.0 * mod(k, 7.0), 1570.0 + 129.0 * step(6.5, k)) + clamp(u, -0.98, 0.98) * 64.0).rgb);
+  return ((m < 0.5 ? t.r : (m < 1.5 ? t.g : t.b)) - 0.5) * 0.375;
+}
+// The signs, a half drop from column to column, each in a fine ring with a stud between.
+float3 signs(float2 q, float2 cell, float size, float first, float count, float2 step1, float3 k) {
+  float col = floor(q.x / cell.x); float y = q.y / cell.y + 0.5 * mod(col, 2.0); float row = floor(y); float2 u = float2(fract(q.x / cell.x) - 0.5, fract(y) - 0.5) * cell;
+  float r2 = dot(u, u);
+  if (r2 < size * size) { float in1 = ink(-sign1(u / size, first + mod(col * step1.x + row * step1.y, count)) * size); return float3(0.25, 0.0, 0.0) + in1 * float3(0.75, 1.0, 1.0) * k; }
+  float ring = ink(abs(sqrt(r2) - size - 2.6) - 0.3); float stud = ink((abs(u.x) + cell.y * 0.5 - abs(u.y) - 2.4) * 0.7);
+  return float3(0.25 + 0.75 * max(ring * 0.36, stud * 0.45), stud * 0.5, 0.0);
+}
+float3 pattern(float2 q) {
+  if (paper > 26.5 && paper < 27.5) { return signs(q, float2(50.0, 62.0), 19.0, 0.0, 16.0, float2(5.0, 7.0), float3(0.62, 0.55, 0.0)); }
+  if (paper > 27.5 && paper < 28.5) { return signs(q, float2(68.0, 82.0), 27.0, 16.0, 10.0, float2(3.0, 1.0), float3(0.60, 0.25, 0.45)); }
+  return look(q, float2(sheetW, sheetH), float2(sheetX, sheetY));
+}
+// Wood: red the grain (along x), green knots and cracks, blue a soft noise. The boards are matched, each the mirror of the next.
+float3 plank(float2 q) { return room.eval(float2(2.0, 2.0) + float2(abs(mod(q.x + 200.0, 800.0) - 400.0) * 1.998, abs(mod(q.y, 192.0) - 96.0) * 1.99)).rgb; }
+float3 beam(float2 q) { return room.eval(float2(2.0, 198.0) + float2(abs(mod(q.x + 200.0, 800.0) - 400.0) * 1.998, clamp(q.y, 0.25, 27.7) * 2.0)).rgb; }
+float3 wood0(float t) {
+  if (shelf > 1.5 && shelf < 2.5) { return mix(float3(0.27, 0.165, 0.085), float3(0.62, 0.41, 0.235), t); }  // oak
+  if (shelf > 0.5 && shelf < 1.5) { return mix(float3(0.20, 0.075, 0.045), float3(0.47, 0.205, 0.115), t); } // mahogany
+  return mix(float3(0.19, 0.105, 0.06), float3(0.45, 0.275, 0.16), t);                                        // walnut
+}
+
+float3 cool(float3 c) { return mix(c, float3(dot(c, float3(0.3, 0.59, 0.11))) * float3(0.84, 0.80, 0.78), grey * 0.62); }
+float3 wood(float t) { return cool(wood0(t)); }
+float mist(float2 q) { float2 i = floor(q); float2 f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x), mix(hash(i + float2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+// What the shelf's made of, where that isn't the panelling's wood: burr walnut, paint or marble.
+float3 stuff(float2 q) {
+  if (shelf > 3.5 && shelf < 4.5) { float t = room.eval(float2(2.0, 732.0) + float2(abs(mod(q.x, 400.0) - 200.0) * 1.995, abs(mod(q.y, 192.0) - 96.0) * 1.99)).r; return cool(mix(float3(0.17, 0.075, 0.035), float3(0.66, 0.40, 0.19), t)); }
+  if (shelf > 4.5 && shelf < 5.5) { float g = plank(q).r; float l = dot(wall.rgb, float3(0.3, 0.59, 0.11)); return mix(float3(l), wall.rgb, 1.15) * 0.78 * (0.90 + 0.14 * g) + 0.03; }
+  if (shelf > 5.5 && shelf < 6.5) {
+    float n1 = mist(q * float2(0.026, 0.034) + 3.0); float wob = 0.5 * sin(q.x * 0.085 + 1.5 * sin(q.y * 0.06)) + 0.22 * sin(q.x * 0.21 - q.y * 0.13);
+    float a = 1.0 - abs(sin(q.x * 0.021 + q.y * 0.034 + 2.6 * n1 + 0.45 * wob)); float b = 1.0 - abs(sin(q.x * 0.043 - q.y * 0.052 + 3.4 * n1 + 0.8 * wob + 1.0));
+    float3 c = mix(float3(0.67, 0.63, 0.58), float3(0.53, 0.49, 0.455), smoothstep(0.15, 0.85, n1)); c = mix(c, float3(0.40, 0.37, 0.345), 0.45 * smoothstep(0.45, 1.0, a)); c = mix(c, float3(0.23, 0.21, 0.20), 0.70 * smoothstep(0.93, 1.0, a) * (0.35 + 0.65 * n1)); c = mix(c, mix(float3(0.42, 0.33, 0.25), float3(0.36), grey), 0.55 * smoothstep(0.93, 1.0, b) * (1.0 - 0.7 * n1)); return c;
+  }
+  return wood(plank(q).r);
+}
+
+half4 main(float2 p) {
+  float3 warm = mix(float3(1.0, 0.86, 0.66), float3(1.0, 0.95, 0.87), grey); float3 brass = gilt.rgb;
+  float2 mid = floor(float2(wallCx, shelfTop) * 2.0 + 0.5) * 0.5;
+  float y = p.y - shelfTop; float down = y; if (y > 10.0) { y = 10.0 + (y - 10.0) * front; } float3 c;
+  float hem = 25.0;
+  if (y < -back) {
+    float2 q = p - mid;
+    float lit = cone(p) * light;
+    // What leaks through the glass warms the wall round the shade.
+    float2 h = (p - float2(lampCx, lampCy - lampHalf * 0.55)) / float2(lampHalf * 2.6, lampHalf * 2.2); float halo = exp(-dot(h, h) * 1.1) * light;
+    float3 f = pattern(q);
+    float2 tol = normalize(float2(lampCx - p.x, lampCy - 60.0 - p.y)); float3 f2 = pattern(q + tol * 0.9);
+    float raise = clamp((f.x - f2.x) * 1.333 + (f.y - f2.y) * 0.35 + (f.z - f2.z) * 0.2, -0.6, 0.6);
+    float weave = 0.965 + 0.07 * plank(q).b; float tone = max(f.x - 0.25, 0.0) * 1.333; float line = max(0.25 - f.x, 0.0) * 4.0;
+    float3 ground = wall.rgb * float3(0.80, 0.78, 0.80); float lumi = dot(wall.rgb, float3(0.3, 0.59, 0.11));
+    float3 figure = mix(wall.rgb * 1.42, mix(float3(0.95, 0.86, 0.70), float3(0.93, 0.93, 0.94), grey) * (0.35 + lumi), 0.34);
+    float3 acc = mix(accent.rgb, float3(0.80, 0.52, 0.36), 0.22 * (1.0 - grey)) * 0.86;
+    float3 paint = mix(ground, figure, tone * 0.80); paint = mix(paint, acc * (0.45 + 0.65 * tone), f.z * 0.72); paint *= 1.0 - 0.42 * line;
+    paint = mix(paint, brass * (0.55 + 0.35 * tone), f.y * 0.62); paint *= weave;
+    float3 lamp = warm * (lit * 0.98 + halo * 0.42);
+    c = paint * (float3(0.13, 0.125, 0.13) + float3(0.21, 0.165, 0.115) * light) + paint * lamp;
+    c += paint * raise * (0.10 + 1.0 * (lit + halo * 0.5)) * 0.8;
+    c += brass * f.y * (lit * lit * 0.32 + halo * 0.10) * (0.6 + raise);
+    // The shelf and the book keep the light off the foot of the wall.
+    c *= 1.0 - 0.38 * exp((y + back) / 9.0);
+  } else {
+    float along = cone(float2(p.x, shelfTop)) * light; float amb = 0.20 + 0.15 * light; 
+    // The book's foot, laid out on the shelf as the book is drawn (pages.sksl): back a point is 0.80 right and 0.36 up. Its
+    // shadow is darkest where it touches, and reaches to the right.
+    float2 g = float2(p.x + (y - 6.0) * 2.222, (6.0 - y) * 2.778); float2 e = max(float2(bookL + 1.0 - g.x, 1.0 - g.y), float2(g.x - bookR, g.y - bookD)); float off = length(max(e * float2(e.x == g.x - bookR ? 0.55 : 1.0, 1.0), 0.0));
+    float spread = (0.72 * exp(-off / (3.5 + air * 0.3)) + 0.34 * exp(-off / 26.0)) / (1.0 + air * 0.05);
+    float3 L = warm * along;
+    if (y < 10.0) {
+      // The top, foreshortened, polished; the book's weight darkens it.
+      c = stuff(float2(p.x - mid.x, (y - 10.0) * 2.4)) * (amb + (shelf > 5.5 && shelf < 6.5 ? 1.25 : 1.75) * L);
+      c += warm * along * along * 0.16 * smoothstep(-back, 9.0, y);
+      c *= 1.0 - 0.85 * min(spread, 1.0); c *= 1.0 + 0.30 * smoothstep(8.4, 9.8, y);
+      c *= 1.0 - 0.50 * exp(-(y + back) / 3.0);
+    } else {
+      float3 w = stuff(float2(p.x - mid.x, y * 1.15 + 34.0)); float sh = 0.0; float spec = 0.0; float gild = 0.0;
+      if (shelf < 0.5) {
+        // Carved walnut: a rounded nose, a row of beads, dentils, and a cove.
+        hem = 41.0;
+        if (y < 18.0) { float v = (y - 10.0) / 8.0; float up = cos(v * PI * 0.92 + 0.1); sh = 0.52 + 0.75 * up; spec = pow(max(1.0 - abs(v - 0.22) * 3.4, 0.0), 3.0); }
+        else if (y < 19.4) { sh = 0.12; }
+        else if (y < 24.6) { float bx = mod(p.x - wallCx, 5.6) - 2.8; float2 b = float2(bx, y - 22.0) / 2.6; float r = dot(b, b); if (r < 1.0) { sh = 0.55 - 0.75 * b.y; spec = pow(max(1.0 - length(b - float2(-0.15, -0.45)) * 2.0, 0.0), 2.0); gild = 0.75; } else { sh = 0.10; } }
+        else if (y < 26.0) { sh = 0.75; }
+        else if (y < 34.0) { float dx = abs(mod(p.x - wallCx, 13.0) - 6.5); float on = step(dx, 4.2); sh = on > 0.5 ? 0.50 - 0.02 * (y - 26.0) + 0.35 * step(abs(dx - 3.9), 0.4) * 0.0 : 0.07; if (on > 0.5 && y > 33.0) { sh = 0.2; } sh += on * 0.22 * step(y, 26.9); }
+        else { float v = (y - 34.0) / 7.0; sh = 0.14 + 0.34 * v; }
+      } else if (shelf < 1.5) {
+        // Polished mahogany with a brass lip and a line of inlay.
+        hem = 33.0;
+        if (y < 12.4) { gild = 1.0; float v = (y - 10.0) / 2.4; sh = 1.05 - 0.8 * v; spec = pow(max(1.0 - abs(v - 0.3) * 2.6, 0.0), 2.0); }
+        else if (y < 28.5) {
+          sh = 0.62 - 0.012 * (y - 12.0); spec = 0.10 * smoothstep(20.0, 12.4, y);
+          float m = abs(y - 20.4); float line = min(abs(m - 4.9) - 0.4, 9.0); float dx = mod(p.x - wallCx + 17.0, 34.0) - 17.0; float di = abs(dx) * 0.42 + m - 3.1;
+          float lens = max(abs(m - 0.0) - 1.3 * sin(clamp((abs(dx) - 7.5) / 9.5, 0.0, 1.0) * PI), 7.0 - abs(dx));
+          gild = max(ink(line), max(ink(di) - ink(di + 1.5), ink(lens) * 0.9)); if (ink(di + 1.5) > 0.5) { w = mix(w, accent.rgb * 0.55, 0.45); }
+        }
+        else if (y < 33.0) { float v = (y - 28.5) / 4.5; sh = 0.60 * cos(v * PI * 0.8); spec = 0.35 * pow(max(1.0 - abs(v - 0.2) * 4.0, 0.0), 2.0); }
+      } else if (shelf < 2.5) {
+        // An old oak beam, its lower edge never planed straight.
+        hem = 35.0 + 1.5 * sin(p.x * 0.031 + 0.7 * sin(p.x * 0.013)) + 0.8 * sin(p.x * 0.083 + 2.0) + 0.25 * sin(p.x * 0.31);
+        float3 o = beam(float2(p.x - mid.x, y - 10.0)); w = wood(o.r) * o.g;
+        float v = (y - 10.0) / (hem - 10.0); sh = 0.66 - 0.20 * v - 0.38 * smoothstep(0.72, 1.0, v) + 0.5 * exp(-(y - 10.0) / 1.1) + 0.10 * (o.b - 0.5);
+      } else if (shelf > 3.5 && shelf < 4.5) {
+        // Burr walnut between ebony mouldings, strung with a fine gilt line.
+        hem = 35.0; float ebony = step(y, 13.6) + step(29.4, y); w = mix(w, float3(0.075, 0.062, 0.055), ebony);
+        if (y < 13.6) { float v = (y - 10.0) / 3.6; sh = 0.70 + 0.7 * cos(v * PI * 0.9); spec = pow(max(1.0 - abs(v - 0.28) * 2.8, 0.0), 2.0) * 0.9; }
+        else if (y < 29.4) { sh = 0.74 - 0.014 * (y - 13.0); spec = 0.12 * smoothstep(22.0, 14.0, y); gild = max(ink(abs(y - 15.8) - 0.45), ink(abs(y - 27.2) - 0.45));
+          float dx = mod(p.x - wallCx + 40.0, 80.0) - 40.0; float dia = abs(dx) * 0.62 + abs(y - 21.5) - 4.2; gild = max(gild, ink(abs(dia) - 0.4)); if (dia < 0.0) { w = float3(0.085, 0.07, 0.06); } }
+        else { float v = (y - 29.4) / 5.6; sh = 0.85 * cos(v * PI * 0.8); spec = 0.5 * pow(max(1.0 - abs(v - 0.22) * 3.6, 0.0), 2.0); }
+      } else if (shelf > 4.5 && shelf < 5.5) {
+        // Painted to go with the wall, and carved with eggs and darts.
+        hem = 41.0;
+        if (y < 16.0) { float v = (y - 10.0) / 6.0; sh = 0.60 + 0.6 * cos(v * PI * 0.9); }
+        else if (y < 17.2) { sh = 0.14; }
+        else if (y < 30.0) {
+          float dx = mod(p.x - wallCx + 8.0, 16.0) - 8.0; float ax = abs(dx); float2 e = float2(ax / 4.7, (y - 22.4) / (y < 22.4 ? 5.0 : 6.6)); float r = length(e);
+          if (r < 1.0) { sh = 0.62 - 0.55 * e.y * r - 0.12 * dx / 4.7; } else if (r < 1.42) { sh = r > 1.18 ? 0.70 : 0.16; if (r > 1.18) { gild = 0.9; } } else { float dart = (8.0 - ax) - max(0.9, 0.16 * (30.0 - y)); sh = dart < 0.0 ? 0.66 : 0.12; }
+          sh *= 1.0 - 0.35 * exp(-(y - 17.2) / 1.6);
+        }
+        else if (y < 31.4) { gild = 1.0; sh = 0.85; } else { float v = (y - 31.4) / 9.6; sh = 0.20 + 0.42 * v; }
+      } else if (shelf > 5.5 && shelf < 6.5) {
+        // A marble mantel: a rounded slab, a long ogee under it, and a flat.
+        hem = 37.0;
+        if (y < 19.0) { float v = (y - 10.0) / 9.0; sh = 0.50 + 0.50 * cos(v * PI * 0.95); spec = 0.7 * pow(max(1.0 - abs(v - 0.24) * 4.0, 0.0), 3.0); }
+        else if (y < 20.4) { sh = 0.09; }
+        else if (y < 30.0) { float v = (y - 20.4) / 9.6; sh = 0.46 + 0.30 * sin(v * 2.0 * PI + 0.5); spec = 0.25 * pow(max(1.0 - abs(v - 0.16) * 6.0, 0.0), 2.0); }
+        else if (y < 31.0) { sh = 0.12; } else { sh = 0.40 - 0.02 * (y - 31.0); }
+        sh *= 0.80;
+      } else {
+        // Walnut under a velvet runner with a gilt hem and a fringe, or a lace one.
+        hem = 27.0;
+        if (y < 18.0) { float v = (y - 10.0) / 8.0; sh = 0.52 + 0.75 * cos(v * PI * 0.92 + 0.1); spec = pow(max(1.0 - abs(v - 0.22) * 3.4, 0.0), 3.0); } else if (y < 19.4) { sh = 0.12; } else { sh = 0.46 - 0.03 * (y - 19.0); }
+      }
+      if (y < hem) {
+        float edgeA = 1.0; c = w * (amb * (0.35 + sh) + 1.30 * L * max(sh, 0.0)) + warm * spec * (along * 0.34 + 0.02 * light);
+        float3 gc = brass * (amb * 0.75 + 1.15 * L) * (0.35 + 0.85 * max(sh, 0.0)) + float3(1.0, 0.86, 0.60) * spec * along * 0.55; c = mix(c, gc, clamp(gild, 0.0, 1.0));
+      } else {
+        float d = down - (10.0 + (hem - 10.0) / front);
+          float PW = 134.0; float x = mod(p.x - wallCx + PW * 0.5, PW) - PW * 0.5; float n = floor((p.x - mid.x + PW * 0.5) / PW); float bot = resolution.y - shelfTop - 26.0;
+          float2 e = float2(PW * 0.5 - 15.0 - abs(x), min(down - 56.0, bot - down)); float m = min(e.x, e.y);
+          float tt = plank(float2(down + n * 151.0 - 190.0, x * 0.6 + (m > 0.0 ? 48.0 : 144.0))).r; float s2 = m > 9.0 ? 1.0 : 0.86;
+          // The moulding round each panel: light falls from above, so its upper sides are dark and its lower ones catch it.
+          float face = e.x < e.y ? (x > 0.0 ? 0.25 : -0.25) : (down - 56.0 < bot - down ? -1.0 : 1.0);
+          if (m > 0.0 && m < 9.0) { float v = m / 9.0; s2 = 0.90 + face * (v < 0.45 ? 0.75 : -0.35) * sin(v * PI) - 0.45 * exp(-m / 0.7) - 0.35 * exp(-(m - 4.4) * (m - 4.4) / 0.36); }
+          c = wood(tt * 0.85) * s2 * (0.24 + 0.17 * light * exp(-d / 300.0)) * mix(0.55, 1.0, smoothstep(0.0, 50.0, d));
+        c *= 1.0 - 0.55 * exp(-d / 12.0);
+      }
+    }
+    if (shelf > 6.5) {
+      // Lace, scalloped along its edge and worked with flowers; the wood shows through the holes.
+      float half0 = min(resolution.x * 0.5 - 22.0, 184.0); float x = p.x - wallCx + min(y - 10.0, 0.0) * 2.222; float u = half0 - abs(x); float cx = mod(x + 11.5, 23.0) - 11.5;
+      float drop = 27.0 + 6.0 * sqrt(max(1.0 - cx * cx / 134.0, 0.0)); float in0 = min(u, drop - y);
+      if (in0 > 0.0 && y > 3.5 - back) {
+        float fine = 0.90 + 0.10 * step(0.5, fract((x + y) * 0.7)) * step(0.5, fract((x - y) * 0.7)); float a = 0.94; float s = y < 10.0 ? 0.80 : 0.60 + 0.10 * sin(x * 0.19 + 1.3 * sin(x * 0.05)); s += 0.30 * exp(-(y - 10.4) * (y - 10.4) / 2.0);
+        if (y > 13.0) {
+          float2 f = float2(cx, y - 24.6); float fl = length(f); float pet = fl - 4.6 * (0.62 + 0.38 * abs(cos(atan(f.y, f.x) * 3.0))); float net = min(abs(fract((x + y) / 3.4) - 0.5), abs(fract((x - y) / 3.4) - 0.5)) * 3.4 - 0.36;
+          float solid = min(net, min(max(pet, 0.9 - fl), min(abs(drop - y - 1.0) - 0.9, min(abs(y - 14.2) - 1.1, abs(u - 2.0) - 1.4)))); a = 0.94 * ink(solid); float hole = length(float2(mod(cx + 1.6, 3.2) - 1.6, drop - y - 3.6)) - 0.75; a *= 1.0 - ink(hole) * step(16.0, y);
+        }
+        float3 lace = mix(float3(0.90, 0.85, 0.75), float3(0.86, 0.86, 0.86), grey) * 0.74 * fine * s * (amb * 1.1 + 1.25 * L); lace *= 1.0 - 0.80 * (y < 10.0 ? min(spread, 1.0) : 0.0); c = mix(c * (y > 10.0 ? 0.80 : 1.0), lace, a);
+      }
+    }
+    if (shelf > 2.5 && shelf < 3.5) {
+      // The runner, over the top and down the front.
+      float half0 = min(resolution.x * 0.5 - 22.0, 176.0); float x = p.x - wallCx + min(y - 10.0, 0.0) * 2.222; float u = half0 - abs(x);
+      float drop = 28.5 + 1.8 * abs(sin(x * PI / 27.0)); float in0 = min(u, drop - y);
+      if (in0 > 0.0 && y > 3.5 - back) {
+        float fold = 0.5 + 0.5 * sin(x * 0.23 + 1.5 * sin(x * 0.06)); float dn = smoothstep(9.0, 30.0, y); float nap = 0.86 + 0.28 * plank(float2(x, y)).b;
+        float vl = dot(wall.rgb, float3(0.3, 0.59, 0.11)); float3 v0 = clamp(vl + (wall.rgb - vl) * 1.8, 0.0, 1.0) * float3(0.54, 0.48, 0.46); float s = y < 10.0 ? 1.0 : mix(0.95, 0.38 + 0.75 * fold, dn); s += 0.45 * exp(-(y - 10.5) * (y - 10.5) / 2.56);
+        c = v0 * nap * s * (amb * 1.2 + 1.75 * L); c *= 1.0 - 0.80 * (y < 10.0 ? min(spread, 1.0) : 0.0);
+        float br = y > 10.0 ? min(abs(drop - y - 6.0) - 0.9, abs(drop - y - 3.6) - 0.4) : 9.0; br = min(br, abs(u - 6.0) - 0.8); br = min(br, abs(y + back - 6.5) - 0.4); float zig = y > 10.0 ? abs(abs(mod(x, 9.0) - 4.5) - (drop - y - 9.0) * 0.9) - 0.55 : 9.0; zig = (drop - y > 9.0 && drop - y < 14.0) ? zig : 9.0;
+        c = mix(c, brass * (amb * 0.8 + 1.3 * L) * (0.45 + 0.6 * s), max(ink(br), ink(zig) * 0.85));
+      } else if (u > 0.0 && y >= drop && y < drop + 7.0) {
+        float th = abs(mod(x, 2.6) - 1.3); float len = 5.5 + 1.5 * hash(float2(floor(x / 2.6), 1.0)); if (th < 0.85 && y - drop < len) { c = brass * (amb * 0.7 + 0.95 * L) * (0.95 - 0.45 * (y - drop) / 7.5) * (1.0 - 0.4 * th); }
+      }
+    }
+  }
+  // The room closes in towards its corners.
+  float2 vq = (p - float2(wallCx, shelfTop * 0.6)) / float2(max(resolution.x - wallCx, wallCx), resolution.y * 0.8); c *= 1.0 - 0.28 * smoothstep(0.5, 1.5, length(vq)) * step(y, -back);
+  c += (hash(floor(p * 2.0)) - 0.5) / 170.0;
+  return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+}

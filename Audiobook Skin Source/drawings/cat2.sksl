@@ -1,0 +1,250 @@
+// A cat asleep on the book. It wakes for the mouse, and looks down at it; with the lamp out its eyes shine.
+// Drawn 100 wide and 60 high, scaled to the node's width and lying at its foot.
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float light;
+uniform float t;        // seconds, for breathing and blinking
+uniform float open;     // the eyes: 0 shut, 1 open
+uniform float gaze;     // 0 straight ahead, 1 down at the mouse
+uniform float glow;     // the lamp's out
+uniform float fur;      // 0 ginger, 1 silver tabby, 2 black, 3 tuxedo, 4 Siamese, 5 calico, 6 blue, 7 brown tabby, 8 white, 9 tortoiseshell, 10 ginger and white, 11 spotted,
+                        // and the themed ones, which are all this file is for (0 to 12 are in cat.sksl): 13 a Steel Inquisitor; 14 in a mistcloak; 15 the Cheshire Cat; 16 Poe's; 17 the Count; 18 the Cowardly Lion
+
+float cov(float d) { return clamp(0.5 - d * resolution.x * 0.01 * max(pixelRatio, 1.0), 0.0, 1.0); }
+float sm(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float el(float2 p, float2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+float cap(float2 p, float2 a, float2 b, float r) { float2 q = p - a; float2 d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r; }
+float tri(float2 p, float2 a, float2 b, float2 c) {
+  float2 e0 = b - a; float2 e1 = c - b; float2 e2 = a - c;
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  float2 v0 = p - a; float2 v1 = p - b; float2 v2 = p - c;
+  return -min(s * (v0.x * e0.y - v0.y * e0.x) / length(e0), min(s * (v1.x * e1.y - v1.y * e1.x) / length(e1), s * (v2.x * e2.y - v2.y * e2.x) / length(e2)));
+}
+bool who(float n) { return abs(fur - n) < 0.5; }
+float under() { return fur < 12.5 ? fur : (fur < 13.5 ? 6.0 : (fur < 14.5 ? 2.0 : (fur < 15.5 ? 7.0 : (fur < 16.5 ? 2.0 : (fur < 17.5 ? 8.0 : 0.0))))); }      // whose coat is under the costume
+bool is(float n) { return abs(under() - n) < 0.5; }
+float hash(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+
+float body(float2 p) {
+  float br = 0.7 * sin(t * 1.6);
+  float d = el(p - float2(57.0, 44.0 - br * 0.5), float2(31.0, 15.5 + br));
+  d = sm(d, length(p - float2(78.0, 44.5)) - 14.5 - br * 0.4, 7.0); 
+  return max(d, p.y - 59.5);
+}
+float tail(float2 p) {
+  float tip = p.x < 60.0 ? (60.0 - p.x) : 0.0;
+  float flick = open * (1.0 - glow) * 0.010 * tip * tip * (0.6 + 0.5 * sin(t * 2.3));
+  return cap(p + float2(0.0, flick), float2(89.0, 53.5), float2(47.0, 56.0), 3.7);
+}
+// The head's own coordinates: the middle of the face at 0, 0.
+float ears(float2 h) {
+  float tw = 1.6 * pow(max(sin(t * 0.7), 0.0), 40.0);
+  float up = 1.6 * open;
+  float l = tri(h, float2(-15.0, -4.0), float2(-13.6 - tw, -20.0 - up), float2(-3.0, -11.0)) - 1.2;
+  float r = tri(h, float2(3.0, -11.0), float2(13.6, -20.0 - up), float2(15.0, -4.0)) - 1.2;
+  return min(l, r);
+}
+float skull(float2 h) {
+  float d = sm(el(h, float2(16.0, 13.4)), min(el(h - float2(-9.0, 4.5), float2(8.6, 7.4)), el(h - float2(9.0, 4.5), float2(8.6, 7.4))), 4.0);
+  // Tufts at the cheeks.
+  float side = smoothstep(11.0, 16.0, abs(h.x)) * smoothstep(-3.0, 2.0, h.y);
+  return d + side * 0.9 * abs(sin(h.y * 1.05 + 0.6));
+}
+float head(float2 h) { return min(skull(h), ears(h)); }
+
+float blob(float2 p) { return sin(p.x * 0.17 + 1.3 * sin(p.y * 0.13 + 1.0)) + sin(p.y * 0.21 + 0.9 * sin(p.x * 0.11)); }
+// `dark` is where a Siamese is dark: its face, ears, feet and tail.
+float3 hide(float2 p, float stripe, float dark) {
+  if (who(15.0)) { return mix(float3(0.36, 0.66, 0.70), float3(0.44, 0.20, 0.50), stripe); }
+  if (who(18.0)) { return mix(float3(0.90, 0.66, 0.34), float3(0.84, 0.58, 0.28), stripe); }
+  if (is(1.0)) { return mix(float3(0.66, 0.67, 0.71), float3(0.29, 0.30, 0.35), stripe); }
+  if (is(2.0) || is(3.0)) { return mix(float3(0.215, 0.205, 0.235), float3(0.165, 0.155, 0.185), stripe); }
+  if (is(4.0)) { return mix(float3(0.93, 0.85, 0.72), float3(0.36, 0.245, 0.195), dark); }
+  if (is(5.0)) {
+    float3 c = float3(0.96, 0.91, 0.84); float b = blob(p);
+    c = mix(c, mix(float3(0.92, 0.54, 0.22), float3(0.76, 0.39, 0.14), stripe * 0.6), smoothstep(0.30, 0.42, b));
+    return mix(c, float3(0.22, 0.19, 0.20), smoothstep(-0.55, -0.67, b));
+  }
+  if (is(6.0)) { return mix(float3(0.50, 0.55, 0.64), float3(0.43, 0.47, 0.56), stripe); }
+  if (is(7.0)) { return mix(float3(0.67, 0.50, 0.33), float3(0.25, 0.165, 0.11), stripe); }
+  if (is(8.0)) { return mix(float3(0.96, 0.94, 0.91), float3(0.90, 0.875, 0.85), stripe); }
+  if (is(9.0)) { float b = blob(p * 1.7) + 0.9 * sin(p.x * 0.9 + p.y * 0.5) * sin(p.y * 0.8 - p.x * 0.3); return mix(float3(0.20, 0.155, 0.15), mix(float3(0.86, 0.47, 0.18), float3(0.93, 0.68, 0.40), smoothstep(1.2, 1.9, b)), smoothstep(0.25, 0.55, b)); }
+  if (is(10.0)) { return mix(float3(0.97, 0.94, 0.89), mix(float3(0.94, 0.57, 0.24), float3(0.74, 0.37, 0.13), stripe * 0.8), smoothstep(0.02, 0.16, blob(p + float2(9.0, 2.0)))); }
+  if (is(11.0)) {
+    float2 g = float2(p.x / 6.4 + 0.5 * mod(floor(p.y / 5.2), 2.0), p.y / 5.2); float2 i = floor(g); float2 u = (fract(g) - 0.5 - 0.22 * (float2(hash(i), hash(i + 7.0)) - 0.5)) * float2(6.4, 5.2); float l = length(u * float2(0.85, 1.1)); float r = 1.7 + 0.5 * hash(i + 3.0);
+    float3 c = mix(float3(0.88, 0.66, 0.38), float3(0.70, 0.44, 0.20), 0.8 * smoothstep(r, r - 0.7, l)); return mix(c, float3(0.24, 0.14, 0.08), smoothstep(0.85, 0.45, abs(l - r)) * step(0.16, abs(fract(atan(u.y, u.x) / 6.2832 + hash(i)) - 0.5)));
+  }
+  return mix(float3(0.93, 0.55, 0.22), float3(0.66, 0.30, 0.10), stripe);
+}
+float3 line() { return is(9.0) ? float3(1.0, 0.86, 0.66) : is(2.0) || is(3.0) ? float3(0.60, 0.56, 0.60) : (is(4.0) ? float3(0.13, 0.08, 0.07) : float3(0.27, 0.12, 0.07)); }
+float3 coat(float2 p, float d, float up, float stripe, float dark) {
+  float3 c = hide(p, stripe, dark);
+  c *= 0.94 + 0.12 * hash(floor(float2(p.x * 1.5 + p.y * 0.5, p.y * 0.45)));   // the lie of the fur
+  c *= 0.60 + 0.42 * (0.5 + 0.5 * up * smoothstep(-13.0, 0.0, d));
+  return c + (fur > 0.5 ? float3(0.21, 0.19, 0.17) : float3(0.30, 0.20, 0.10)) * max(up, 0.0) * smoothstep(-2.4, -0.2, d) * light;
+}
+float3 cream(float k) { return float3(0.99, 0.91, 0.79) * k; }
+// What's cream on a ginger cat: the feet, the muzzle and the end of the tail.
+float3 pale(float k) { return is(6.0) ? float3(0.62, 0.67, 0.75) * k : is(9.0) ? float3(0.88, 0.60, 0.34) * k : is(7.0) || is(11.0) ? cream(k) : is(2.0) ? float3(0.27, 0.26, 0.295) * k : (is(4.0) ? float3(0.40, 0.28, 0.225) * k : (is(0.0) ? cream(k) : float3(0.98, 0.95, 0.91) * k)); }
+
+half4 main(float2 q) {
+  float2 p = (q - float2(0.0, resolution.y)) * 100.0 / resolution.x + float2(0.0, 60.0);
+  float room = 0.16 + 0.84 * light;
+  float4 o = float4(0.0);
+
+  // The body, with bands that taper down from the spine, and a line for the haunch.
+  float d = body(p);
+  float up = clamp((body(p + float2(0.0, 0.5)) - body(p - float2(0.0, 0.5))) * -1.0, -1.0, 1.0);
+  float bend = p.x + 0.010 * (p.y - 28.0) * (p.y - 28.0) * (p.x > 66.0 ? 1.0 : -0.6);
+  float band = smoothstep(0.0, 0.22, sin(bend * 0.72) - mix(0.10, 1.05, smoothstep(28.0, 50.0, p.y)));
+  float3 c = coat(p, d, up, band, 0.0);
+  c = mix(c, is(4.0) ? cream(0.86) : pale(0.80), smoothstep(48.0, 56.0, p.y) * smoothstep(66.0, 54.0, p.x) * 0.7);
+  float hip = abs(length(p - float2(78.0, 47.0)) - 12.5);
+  c *= 1.0 - 0.20 * (1.0 - smoothstep(0.0, 2.6, hip)) * smoothstep(80.0, 67.0, p.x) * smoothstep(35.0, 44.0, p.y);
+  o = mix(o, float4(c, 1.0), cov(d));
+
+  if (fur > 12.5) {
+    if (who(14.0)) {
+      // A mistcloak, all ribbons from the shoulders down.
+      float lean1 = p.x + 0.9 * sin(p.y * 0.22 + p.x * 0.05) + 0.10 * (p.y - 30.0) * (p.x > 62.0 ? -1.0 : 0.6); float n = floor(lean1 / 4.4); float u = abs(fract(lean1 / 4.4) - 0.5) * 4.4; float hem1 = 47.0 + 12.5 * hash(float2(n, 3.0)); float dc = max(max(body(p) - 1.9, p.y - hem1 + 1.8 * u), (u - 2.2 + 0.055 * max(p.y - 34.0, 0.0)) * 1.0); 
+      o.rgb *= 1.0 - 0.30 * smoothstep(1.6, 0.0, dc); float3 cl = mix(float3(0.63, 0.67, 0.73), float3(0.46, 0.50, 0.58), hash(float2(n, 8.0))) * (0.78 + 0.30 * smoothstep(50.0, 29.0, p.y)); cl *= 1.0 - 0.30 * smoothstep(1.3, 2.2, u); o = mix(o, float4(cl, 1.0), cov(dc));
+    }
+    if (who(16.0)) { o.rgb = mix(o.rgb, pale(0.0) + float3(0.93, 0.91, 0.88) * (0.80 + 0.12 * hash(floor(p * float2(1.5, 0.6)))), cov(el(p - float2(42.0, 49.0), float2(8.5, 9.5)) + 1.0 * sin(p.y * 1.3 + p.x * 0.4)) * o.a); }
+    if (who(17.0)) {
+      // The Count's cape, lined with red.
+      float hem1 = 55.0 - 2.4 * abs(sin(p.x * 0.17 + 0.5)); float dc = max(body(p) - 1.6, p.y - hem1); float fold = sin(p.x * 0.34 + 0.035 * (p.y - 30.0) * (p.x - 60.0) * 0.3); float3 cl = float3(0.115, 0.095, 0.135) * (1.0 + 0.45 * fold) + float3(0.16, 0.14, 0.20) * smoothstep(-3.6, -0.6, body(p) - 1.6) * smoothstep(40.0, 28.0, p.y) * light; cl = mix(cl, float3(0.70, 0.08, 0.11) * (0.82 + 0.22 * fold), cov(hem1 - 3.0 - p.y)); o.rgb *= 1.0 - 0.3 * smoothstep(1.6, 0.0, dc); o = mix(o, float4(cl, 1.0), cov(dc));
+    }
+  }
+
+  // The tail, round the feet, with a cream tip.
+  d = tail(p);
+  o.rgb *= 1.0 - 0.40 * smoothstep(3.0, 0.0, d);
+  up = clamp((tail(p + float2(0.0, 0.5)) - tail(p - float2(0.0, 0.5))) * -1.0, -1.0, 1.0);
+  c = coat(p, d * 3.0, up, smoothstep(0.15, 0.45, sin(p.x * 0.85)), 1.0);
+  c = mix(c, pale(0.80 + 0.18 * up), smoothstep(54.0, 52.5, p.x + sin(p.y * 3.0) * 0.8));
+  o = mix(o, float4(c, 1.0), cov(d));
+
+  if (who(18.0)) { float2 w = p - float2(45.5, 54.8); d = max(el(w, float2(7.2, 4.4)) - 0.8 * abs(sin(atan(w.y, w.x) * 4.0)), p.y - 59.6); o.rgb *= 1.0 - 0.3 * smoothstep(1.6, 0.0, d); o = mix(o, float4(float3(0.56, 0.27, 0.10) * (0.85 + 0.35 * smoothstep(3.0, -4.0, w.y)), 1.0), cov(d)); }
+
+  // A Persian's ruff.
+
+  // The front paws, tucked under the chin.
+  for (int i = 0; i < 2; i++) {
+    float2 w = p - float2(i == 0 ? 17.5 : 32.5, 55.6);
+    d = el(w, float2(7.4, 4.0));
+    o.rgb *= 1.0 - 0.30 * smoothstep(2.0, 0.0, d);
+    c = pale(0.72 + 0.26 * smoothstep(4.0, -3.0, w.y));
+    float toes = min(abs(w.x + 1.8 + 0.1 * w.y), abs(w.x - 1.8 - 0.1 * w.y)) - 0.28;
+    c = mix(c, is(2.0) || is(4.0) ? float3(0.12, 0.09, 0.09) : float3(0.62, 0.40, 0.27), cov(max(toes, 0.2 - w.y)) * 0.8);
+    o = mix(o, float4(c, 1.0), cov(d));
+  }
+
+  // The head, which leans out a little to see.
+  float an = -0.13 * gaze;
+  float2 h = p - float2(25.0 - 1.6 * gaze, 38.5 + 1.0 * gaze);
+  h = float2(h.x * cos(an) + h.y * sin(an), -h.x * sin(an) + h.y * cos(an));
+  if (fur > 12.5) {
+    float2 b = float2(abs(h.x), h.y);
+    if (who(13.0)) {      // the points of the spikes, out behind
+      d = tri(b, float2(12.0, 5.5), float2(10.0, 10.0), float2(21.0, 12.5)); o = mix(o, float4(mix(float3(0.80, 0.83, 0.88), float3(0.36, 0.39, 0.46), smoothstep(-1.4, 1.4, b.y - 0.45 * b.x - 3.6)), 1.0), cov(d)); o.rgb += float3(0.25, 0.45, 0.75) * 0.6 * glow * cov(abs(d) - 0.4) / room;
+    }
+    if (who(14.0)) { d = max(el(h - float2(1.0, 9.0), float2(19.5, 9.0)), 4.0 - h.y); o.rgb *= 1.0 - 0.3 * smoothstep(2.0, 0.0, d); o = mix(o, float4(float3(0.56, 0.60, 0.67) * (0.82 + 0.20 * sin(h.x * 1.1)), 1.0), cov(d)); }
+    if (who(17.0)) {      // the collar stands up
+      d = min(tri(b, float2(4.0, 13.5), float2(17.0, 13.0), float2(20.4, -15.5)), tri(b, float2(4.0, 13.5), float2(6.0, -6.0), float2(20.4, -15.5))) - 0.8; o.rgb *= 1.0 - 0.3 * smoothstep(2.0, 0.0, d); float3 cl = mix(float3(0.74, 0.09, 0.12) * (0.70 + 0.40 * smoothstep(12.0, -14.0, h.y)), float3(0.13, 0.11, 0.15), cov(abs(d + 0.5) - 0.75)); o = mix(o, float4(cl, 1.0), cov(d));
+    }
+    if (who(18.0)) {      // the mane
+      float an1 = atan(h.x, -h.y); float r = length(h * float2(0.94, h.y > 0.0 ? 1.12 : 0.94)); for (int i = 0; i < 2; i++) { float k = float(i); d = max(r - 20.4 + 3.0 * k - (1.9 - 0.4 * k) * abs(sin(an1 * (5.5 + k) + k)), p.y - 59.5); o.rgb *= 1.0 - 0.35 * smoothstep(2.4, 0.0, d); o = mix(o, float4(mix(float3(0.50, 0.23, 0.08), float3(0.72, 0.38, 0.13), k) * (0.82 + 0.24 * abs(sin(an1 * 17.0 + r * 0.25))) * (0.78 + 0.30 * smoothstep(14.0, -14.0, h.y)), 1.0), cov(d)); }
+    }
+  }
+  d = head(h);
+  o.rgb *= 1.0 - 0.45 * smoothstep(5.0, 0.0, d);
+  up = clamp((head(h + float2(0.0, 0.5)) - head(h - float2(0.0, 0.5))) * -1.0, -1.0, 1.0);
+  // An M on the brow, and two bars on each cheek.
+  float ax = abs(h.x);
+  float m = min(cap(float2(ax, h.y), float2(0.0, -12.5), float2(0.0, -7.6), 0.9), cap(float2(ax, h.y), float2(5.4, -11.8), float2(3.9, -7.4), 0.85));
+  float bars = min(cap(float2(ax, h.y), float2(11.6, 1.6), float2(18.0, -0.2), 0.65), cap(float2(ax, h.y), float2(11.8, 5.2), float2(18.0, 5.2), 0.65));
+  c = coat(h + float2(14.0, 9.0), skull(h), up, max(cov(m), cov(bars)), max(smoothstep(12.5, 5.0, length((h - float2(0.0, 3.0)) * float2(1.0, 0.92))), smoothstep(-8.0, -12.0, h.y) * smoothstep(2.0, 5.0, ax)));
+  float2 eh = float2(ax, h.y);
+  float inner = tri(eh, float2(5.6, -10.4), float2(13.0, -18.2 - 1.6 * open), float2(13.6, -6.6));
+  c = mix(c, (is(2.0) || is(4.0) ? float3(0.56, 0.37, 0.37) : float3(0.90, 0.56, 0.50)) * (0.80 + 0.20 * smoothstep(-18.0, -8.0, h.y)), cov(inner) * step(0.0, skull(h) + 1.0));
+  c = mix(c, cream(0.95), cov(min(cap(eh, float2(6.6, -9.0), float2(9.6, -13.6), 0.45), cap(eh, float2(8.2, -8.4), float2(11.2, -12.0), 0.45))) * 0.8);
+  // The muzzle, nose and mouth.
+  float muz = min(el(eh - float2(3.5, 6.2), float2(4.9, 4.2)), el(h - float2(0.0, 9.4), float2(3.6, 2.9)));
+  c = mix(c, pale(0.98 - 0.12 * smoothstep(4.0, 11.0, h.y)), cov(muz));
+  c = mix(c, is(2.0) || is(4.0) ? float3(0.50, 0.33, 0.35) : float3(0.88, 0.44, 0.42), cov(tri(h, float2(-2.0, 2.2), float2(2.0, 2.2), float2(0.0, 4.4)) - 0.6));
+  c = mix(c, float3(1.0, 0.80, 0.76), cov(el(h - float2(-0.7, 2.3), float2(0.7, 0.35))) * 0.8);
+  float smile = max(abs(length(eh - float2(1.9, 5.7)) - 1.9) - 0.32, 5.7 - h.y);
+  smile = min(smile, cap(h, float2(0.0, 4.6), float2(0.0, 5.9), 0.3));
+  c = mix(c, is(2.0) ? line() : (is(4.0) ? float3(0.12, 0.07, 0.06) : float3(0.42, 0.20, 0.13)), cov(smile) * 0.9);
+  float dots = min(length(eh - float2(4.6, 5.4)), length(eh - float2(5.6, 7.2))) - 0.32;
+  c = mix(c, float3(0.62, 0.38, 0.26), cov(dots) * 0.8);
+  if (who(17.0)) {      // a widow's peak, and fangs
+    c = mix(c, float3(0.17, 0.15, 0.19) * (0.80 + 0.35 * smoothstep(-4.0, -16.0, h.y)), cov((h.y + 7.4 - 5.6 * exp(-ax * 0.42) + 0.030 * ax * ax * -1.0) * 0.8) * (1.0 - cov(inner))); c = mix(c, float3(0.40, 0.10, 0.12), cov(tri(eh, float2(0.7, 7.0), float2(4.3, 6.6), float2(2.5, 11.2)) - 0.35) * 0.7); c = mix(c, float3(1.0), cov(tri(eh, float2(1.2, 7.1), float2(3.8, 6.9), float2(2.5, 10.4))));
+  }
+  if (who(13.0)) {      // tattoos round the eyes
+    float2 e = eh - float2(7.2, -1.6); float r = length(e); float an1 = atan(e.y, e.x); float ray1 = abs(fract(an1 / 0.6981 + 0.5) - 0.5) * 0.6981 * r - 0.62 + 0.06 * (r - 5.0); c = mix(c, float3(0.10, 0.10, 0.14), cov(max(ray1, max(max(4.0 - r, r - 8.0), -1.5 - e.x))) * 0.85);
+  }
+  o = mix(o, float4(c, 1.0), cov(d));
+  if (who(18.0)) {      // and the bow in it
+    float2 w = h - float2(9.0, -15.5); w = float2(w.x * 0.92 + w.y * 0.39, w.y * 0.92 - w.x * 0.39); float bx = abs(w.x); d = min(max(abs(w.y) - 0.8 - 0.62 * bx, bx - 6.6) , length(w) - 1.9); d = min(d, max(abs(bx - 1.2 - 0.45 * w.y) - 1.1, max(-w.y, w.y - 6.8))); o.rgb *= 1.0 - 0.4 * smoothstep(1.6, 0.0, d); float3 cl = float3(0.84, 0.13, 0.16) * (0.72 + 0.34 * smoothstep(3.5, -3.5, w.y) + 0.12 * sin(bx * 1.6)); cl = mix(cl, float3(0.62, 0.07, 0.10), cov(abs(length(w) - 1.9) - 0.25)); o = mix(o, float4(cl, 1.0), cov(d));
+  }
+  o.rgb *= room;
+
+  // The eyes: a drowsy curve when shut, big and round when there's something to look at.
+  float blink = 1.0 - pow(max(sin(t * 0.9 + 1.2), 0.0), 90.0);
+  float wide = open * blink;
+  for (int i = 0; i < 2; i++) {
+    float sx = i == 0 ? -1.0 : 1.0;
+    float2 e = h - float2(sx * 7.2, -1.6);
+    if (who(13.0)) {      // no eyes: the flat heads of two spikes
+      // Great nails, driven in at a slant, so there's the length of them to see.
+      float2 v = float2(sx * e.x, e.y); v = float2(v.x * 0.80 - v.y * 0.60, v.y * 0.80 + v.x * 0.60);      // x along the nail, out from the eye
+      o.rgb = mix(o.rgb, float3(0.16, 0.05, 0.07) * room, cov(el(e, float2(3.5, 3.2)))); float sh = max(abs(v.y) - 1.45 - 0.07 * v.x, max(-0.6 - v.x, v.x - 8.6)); float hd = el(v - float2(9.0, 0.0), float2(1.7, 4.0)); float d1 = min(sh, hd);
+      float3 st = mix(float3(0.86, 0.89, 0.94), float3(0.34, 0.36, 0.43), smoothstep(-1.7, 1.7, v.y)); st *= 0.70 + 0.30 * smoothstep(-0.5, 4.0, v.x); float3 fl = mix(float3(0.80, 0.83, 0.88), float3(0.50, 0.53, 0.60), smoothstep(-3.6, 3.6, v.y)); st = mix(st, fl, cov(hd)); st = mix(st, float3(0.97, 0.98, 1.0), cov(abs(hd + 0.5) - 0.3) * smoothstep(1.0, -2.0, v.y)); 
+      o.rgb *= 1.0 - 0.35 * smoothstep(1.8, 0.0, d1); o = mix(o, float4(float3(0.10, 0.10, 0.14) * room, 1.0), cov(d1 - 0.55)); o = mix(o, float4(st * room, 1.0), cov(d1)); o.rgb += float3(0.25, 0.45, 0.75) * 0.6 * glow * cov(abs(d1) - 0.4); continue;
+    }
+    wide = who(16.0) && i == 0 ? 0.0 : open * blink;
+    float shut = max(abs(length(e - float2(0.0, -2.6)) - 4.1) - 0.5, -e.y - 0.2);
+    shut = min(shut, cap(e, float2(sx * 3.5, 0.0), float2(sx * 5.0, -0.7), 0.4));
+    if (is(11.0)) { o.rgb = mix(o.rgb, float3(0.93, 0.74, 0.47) * room, cov(shut - 2.6) * 0.85 * (1.0 - smoothstep(0.05, 0.3, wide))); }
+    o.rgb = mix(o.rgb, line() * room, cov(shut) * (1.0 - smoothstep(0.05, 0.3, wide)));
+    if (wide > 0.05) {
+      // The lids open from the middle.
+      float ball = max(el(e, float2(4.5, 4.7)), abs(e.y - 0.4) - 5.2 * wide);
+      float2 look = float2(-1.5, 1.7) * gaze;
+      float2 u = e - look;
+      float3 iris = mix(float3(0.80, 0.86, 0.34), float3(0.42, 0.62, 0.22), smoothstep(-3.5, 3.5, -u.y));
+      if (is(2.0)) { iris = mix(float3(1.0, 0.84, 0.32), float3(0.86, 0.56, 0.12), smoothstep(-3.5, 3.5, -u.y)); }
+      if (is(4.0)) { iris = mix(float3(0.62, 0.86, 1.0), float3(0.22, 0.50, 0.84), smoothstep(-3.5, 3.5, -u.y)); }
+      if (is(6.0) || is(9.0) || (is(8.0) && sx > 0.0)) { iris = mix(float3(1.0, 0.78, 0.30), float3(0.84, 0.48, 0.12), smoothstep(-3.5, 3.5, -u.y)); }
+      if (is(8.0) && sx < 0.0) { iris = mix(float3(0.62, 0.86, 1.0), float3(0.22, 0.50, 0.84), smoothstep(-3.5, 3.5, -u.y)); }      // one of each
+      if (who(17.0)) { iris = mix(float3(1.0, 0.46, 0.24), float3(0.78, 0.08, 0.08), smoothstep(-3.5, 3.5, -u.y)); }
+      float pupil = el(u, float2(mix(2.5, 1.2, glow), 3.4));
+      float3 ec = mix(iris, float3(0.06, 0.05, 0.05), cov(pupil));
+      ec *= 1.0 - 0.35 * smoothstep(-1.4, -4.6, e.y);
+      ec = mix(ec, float3(1.0), cov(length(e - float2(1.5, -1.6)) - 1.05) * (1.0 - glow));
+      ec = mix(ec, float3(1.0), cov(length(e - float2(-1.3, 2.2)) - 0.5) * 0.7 * (1.0 - glow));
+      ec *= mix(room, 1.0, glow);
+      o.rgb = mix(o.rgb, float3(0.17, 0.09, 0.07) * room, cov(ball - 0.8));
+      o.rgb = mix(o.rgb, ec, cov(ball));
+      o.rgb += float3(0.35, 0.45, 0.12) * exp(-max(ball, 0.0) * 0.7) * 0.22 * glow * o.a;
+    }
+  }
+  if (who(16.0)) {      // the eye he lost
+    float2 e = h - float2(-7.2, -1.9); float sc = min(cap(e, float2(-2.6, -5.4), float2(1.8, 5.0), 0.42), min(cap(e, float2(-2.9, -2.4), float2(0.0, -3.4), 0.34), cap(e, float2(-0.8, 3.2), float2(2.4, 2.0), 0.34))); o.rgb = mix(o.rgb, float3(0.72, 0.52, 0.52) * room, cov(sc) * 0.9);
+  }
+  // Whiskers go out past the face.
+  float wh = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float s = float(i) - 1.0;
+    float2 a = float2(6.4, 6.0 + s * 1.1);
+    wh = max(wh, cov(cap(eh, a, float2(20.0, 5.4 + s * 3.4), 0.10)) * smoothstep(21.0, 9.0, ax));
+  }
+  o = mix(o, float4(cream(0.95) * room, 1.0), wh * 0.75);
+  if (who(15.0)) {      // he goes, from the tail on, and leaves the grin
+    float turn1 = fract(t / 30.0); float gone = (smoothstep(0.35, 0.55, turn1) - smoothstep(0.80, 0.92, turn1)) * (1.0 - open); o.a *= 1.0 - smoothstep(0.0, 0.35, gone * 1.35 - 1.0 + p.x * 0.01);
+    float grin = max(length(h - float2(0.0, -3.4)) - 14.2, 15.4 - length(h - float2(0.0, -8.6))); float3 g = float3(0.99, 0.97, 0.90) * (0.86 + 0.14 * smoothstep(11.0, 6.0, h.y)); g = mix(g, float3(0.45, 0.30, 0.34), max(cov(abs(fract(h.x / 2.5) - 0.5) * 2.5 - 0.24), cov(abs(length(h - float2(0.0, -6.0)) - 14.8) - 0.22)) * 0.75); float k = mix(room, max(room, 0.55), gone);
+    o = float4(mix(o.rgb, float3(0.24, 0.09, 0.20) * k, cov(grin - 0.75)), max(o.a, cov(grin - 0.75))); o.rgb = mix(o.rgb, g * k, cov(grin));
+  }
+  return half4(half3(o.rgb * o.a), o.a);
+}

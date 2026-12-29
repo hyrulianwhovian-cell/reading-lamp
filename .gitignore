@@ -1,0 +1,11 @@
+# made by build.py; ready-to-install files are on the Releases page
+/Audiobook Skin/skin.json
+/Audiobook Skin/shaders/
+*.plexampskin
+/Reading Lamp Test/
+# kept on the author's computer only
+/Audiobook Skin Source/ideas/
+/Audiobook Skin Source/Related books (on hold)/
+/Audiobook Skin Source/listing/**/*.png
+__pycache__/
+*.new

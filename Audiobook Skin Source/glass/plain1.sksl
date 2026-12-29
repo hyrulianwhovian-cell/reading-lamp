@@ -1,0 +1,167 @@
+      // 0 flowers, 1 peacock scales, 2 prairie lozenges, 3 dragonflies, 4 wisteria, 5 a sunrise,
+      // 6 tulips, 7 a grapevine, 8 butterflies, 9 a moonlit sea, 10 cathedral windows, 11 honeycomb and bees
+      if (family < 0.5 || (family > 2.5 && family < 4.5)) {
+        // Flowers, dragonflies or wisteria, over panes that are mirrored about each of them.
+        float n = family < 0.5 ? 8.0 + floor(hash(seed * 13.0) * 3.0) : (family < 3.5 ? 8.0 : 9.0 + floor(hash(seed * 13.0) * 3.0));
+        float s = 477.5 / n;
+        float phase = hash(seed * 29.0) > 0.5 ? 0.5 : 0.0;
+        float i = floor(a / s + 0.5 + phase) - phase;
+        float2 m = float2(abs(a - i * s), b);
+        // Bent, so the pieces have curved sides; nothing moves on the lines they're mirrored about.
+        float held = sin(3.14159 * m.x / (s * 0.5));
+        m += float2(2.6 * held * sin(b * 0.21 + seed * 20.0), 3.2 * sin(m.x * 0.25 + seed * 50.0));
+        // The ground: irregular pieces.
+        float cell = family > 3.5 ? 6.6 : 11.0;
+        float2 g = floor(m / cell);
+        float2 best = float2(0.0);
+        float bd = 1e6;
+        for (int j = 0; j < 9; j++) {
+          float2 u = g + float2(mod(float(j), 3.0) - 1.0, floor(float(j) / 3.0) - 1.0);
+          float2 z = (u + 0.15 + 0.7 * float2(hash2(u), hash2(u + 40.0))) * cell;
+          if (z.x < 0.0 || z.x > s * 0.5) { continue; }
+          float e = dot(z - m, z - m);
+          if (e < bd) { bd = e; best = z; id = hash2(u + 9.0) * 90.0; }
+        }
+        for (int j = 0; j < 25; j++) {
+          float2 u = g + float2(mod(float(j), 5.0) - 2.0, floor(float(j) / 5.0) - 2.0);
+          float2 z = (u + 0.15 + 0.7 * float2(hash2(u), hash2(u + 40.0))) * cell;
+          if (z.x < 0.0 || z.x > s * 0.5) { continue; }
+          float2 v = z - best;
+          if (dot(v, v) > 0.01) { d = min(d, dot((best + z) * 0.5 - m, normalize(v))); }
+        }
+        c = hash(id) > 0.62 ? amber : cream;
+        if (family > 3.5) {
+          // Wisteria: clusters of small blooms hang and taper from the leaves, long ones and short ones by turns.
+          float mx = min(best.x, s * 0.5 - best.x); float longer = best.x < s * 0.25 ? 1.0 : 0.0; float foot = longer > 0.5 ? 12.0 : 26.0; float r = clamp((best.y - foot) / (56.0 - foot), 0.0, 1.0); float wide = s * 0.25 * pow(r, 0.55);
+          float h = hash(id + 3.0); if (best.y > 57.0 + 4.0 * hash(id)) { c = h > 0.25 ? g3 : mix(g3, amber, 0.6); } else if (best.y > foot && mx < wide) { c = mix(longer > 0.5 ? g1 : g2, cream, 0.55 * h * (1.0 - 0.6 * r)); } else { c = h > 0.75 ? mix(cream, g3, 0.35) : cream; }
+        } else if (family > 2.5) {
+          // Dragonflies, heads down over the rim as they always are.
+          m = float2(abs(a - i * s), b); float up = 31.0;
+          float2 z = float2(s * 0.5 - m.x, b - 57.0); float gem = 4.0 - length(z); if (gem > 0.0) { d = gem; id = 205.0; c = g2; jewel = gem / 4.0; } else { d = min(d, -gem); }
+          gem = 3.0 - length(float2(s * 0.5 - m.x, b - 14.0)); if (gem > 0.0) { d = gem; id = 206.0; c = amber; jewel = gem / 3.0; } else { d = min(d, -gem); }
+          float2 w = float2(m.x, b - up); float w1 = petal(spin(w - float2(0.0, 6.0), 0.42), 29.5, 5.0, 0.55); float w0 = petal(spin(w, -0.02), 28.5, 4.6, 0.55);
+          if (w1 > 0.0) { d = w1; id = 207.0 + floor(m.x / 9.0); d = min(d, abs(mod(m.x + 1.5, 9.0) - 4.5) + 0.25); c = mix(g2, cream, 0.35); } else { d = min(d, -w1); }
+          if (w0 > 0.0) { d = w0; id = 212.0 + floor(m.x / 9.0); d = min(d, abs(mod(m.x + 5.0, 9.0) - 4.5) + 0.25); c = mix(g2, cream, 0.15); } else { d = min(d, -w0); }
+          float tl = min(mix(2.9, 1.5, clamp((b - up) / 34.0, 0.0, 1.0)) - m.x, min(b - up + 7.0, 67.0 - b)); if (tl > 0.0) { d = min(tl, abs(mod(b, 5.0) - 2.5) + 0.35); id = 220.0 + floor((b + 2.5) / 5.0); c = g1; } else { d = min(d, -tl); }
+          float hd = 4.2 - length(float2(m.x, b - up + 9.0)); if (hd > 0.0) { d = hd; id = 230.0; c = g1; } else { d = min(d, -hd); }
+          float ey = 2.5 - length(float2(m.x - 3.3, b - up + 11.5)); if (ey > 0.0) { d = ey; id = 231.0; c = mix(g1, amber, 0.75); jewel = ey / 2.5; } else { d = min(d, -ey); }
+        } else {
+        // Between the flowers, a bud on a jewel.
+        m = float2(abs(a - i * s), b);
+        float2 f = float2(s * 0.5 - m.x, b - 50.0);
+        float q1 = petal(spin(f, 1.5708), 15.0, 4.6, 0.8);
+        float q2 = petal(spin(f, 0.55), 11.0, 3.6, 0.8);
+        if (q2 > 0.0) { d = q2; id = 201.0; c = g3; } else { d = min(d, -q2); }
+        if (q1 > 0.0) { d = q1; id = 200.0; c = g2; } else { d = min(d, -q1); }
+        float q3 = 3.6 - length(f + float2(0.0, 2.5));
+        if (q3 > 0.0) { d = q3; id = 202.0; c = g1; jewel = q3 / 3.6; } else { d = min(d, -q3); }
+        float q4 = 3.2 - length(float2(s * 0.5 - m.x, b - 17.0));
+        if (q4 > 0.0) { d = q4; id = 203.0; c = amber; jewel = q4 / 3.2; } else { d = min(d, -q4); }
+        // Leaves, then petals over them, then the flower's eye.
+        float2 w = float2(m.x, b - 37.0);
+        float l1 = petal(spin(w, 0.95), 29.0, 4.8, 0.95);
+        float l2 = petal(spin(w, -0.85), 29.0, 4.8, 0.95);
+        float l = max(l1, l2);
+        if (l > 0.0) { d = l; id = 210.0 + step(l1, l2); c = g3; } else { d = min(d, -l); }
+        float petals = 5.0 + floor(hash(seed * 43.0) * 2.0);
+        float2 full = float2(a - i * s, b - 37.0);
+        float step1 = 6.28318 / petals;
+        float ang = atan(full.x, full.y);
+        float pi1 = floor(ang / step1 + 0.5);
+        float off = ang - pi1 * step1;
+        float2 pq = length(full) * float2(cos(off), sin(off));
+        float size = 18.0 + 2.5 * hash(seed * 7.0);
+        float pet = petal(pq, size, mix(6.2, 8.2, hash(seed * 71.0)) * 5.5 / petals, mix(0.75, 1.5, hash(seed * 53.0)));
+        pet = min(pet, length(full) * sin(max(step1 * 0.5 - abs(off), 0.0)) + 0.01);
+        if (pet > 0.0) { d = pet; id = 220.0 + mod(pi1 + petals, petals) + i * 10.0; c = hash(id + seed) > 0.68 ? mix(g1, g2, 0.65) : g1; } else { d = min(d, -pet); }
+        float eye = 3.9 - length(full);
+        if (eye > 0.0) { d = eye; id = 240.0; c = g2; jewel = eye / 3.9; } else { d = min(d, -eye); }
+        }
+      } else if (family > 5.5) {
+        // The six drawn on a plain leaded ground, one figure to every s along the rim.
+        float n = family < 6.5 ? 12.0 : (family < 7.5 ? 9.0 : (family < 8.5 ? 8.0 : (family < 9.5 ? 6.0 : (family < 10.5 ? 12.0 : 8.0)))); float s = 477.5 / n; float i = floor(a / s + 0.5); float2 m = float2(a - i * s, b); float ax = abs(m.x); float alt = mod(abs(i), 2.0); float own1 = i * 17.0;
+        if (family < 6.5) {
+          // Tulips on their stems.
+          float arch = b - 58.0 + 5.0 * cos(6.28318 * m.x / s); float mid = b - 26.0 - 3.0 * cos(6.28318 * m.x / s); d = min(d, min(s * 0.5 - ax, min(abs(arch), abs(mid)))); id = own1 + (arch > 0.0 ? 1.0 : (mid > 0.0 ? 2.0 : 3.0)) + step(0.0, m.x) * 4.0; c = arch > 0.0 ? mix(g3, cream, 0.55) : (mid > 0.0 ? cream : mix(cream, amber, 0.6)); if (arch > 0.0) { d = min(d, ax); }
+          put(d, id, c, jewel, min(1.35 - ax, 36.0 - b), own1 + 9.0, g3, 0.0); float2 w = float2(ax, b - 6.0); put(d, id, c, jewel, petal(spin(w, 1.10), 31.0, 4.2, 0.8), own1 + 10.0 + step(0.0, m.x), g3, 0.0);
+          float3 k = alt < 0.5 ? g1 : g2; w = float2(ax, b - 32.0); put(d, id, c, jewel, petal(spin(w, 1.5708), 23.0, 6.6, 0.85), own1 + 12.0, mix(k, amber, 0.35), 0.0); put(d, id, c, jewel, petal(spin(w, 1.13), 25.0, 5.6, 0.80), own1 + 13.0 + step(0.0, m.x), k, 0.0);
+        } else if (family < 7.5) {
+          // Bunches of grapes under a vine.
+          float vine = b - 59.0 - 3.0 * sin(6.28318 * a / s); float l1 = b - 24.0 - 2.0 * cos(6.28318 * m.x / s); float l2 = b - 41.0 + 2.0 * cos(6.28318 * m.x / s); d = min(d, min(s * 0.5 - ax, min(abs(l1), abs(l2)))); id = own1 + step(0.0, l1) + step(0.0, l2) + step(0.0, vine) * 5.0 + step(0.0, m.x) * 7.0; c = hash(id + seed) > 0.55 ? mix(cream, amber, 0.65) : cream; if (b < 24.0 || vine > 0.0) { d = min(d, ax); }
+          put(d, id, c, jewel, 1.5 - abs(vine), own1 + 20.0, mix(amber, g3, 0.45), 0.0);
+          float r0 = floor((b - 13.0) / 6.2 + 0.5); for (int j = 0; j < 3; j++) { float r = r0 + float(j) - 1.0; if (r < 0.0 || r > 5.0) { continue; } float half0 = min(r, 3.0 + mod(r + 1.0, 2.0)) * 0.5; float u = clamp(floor(m.x / 7.1 + half0 + 0.5), 0.0, half0 * 2.0) - half0; put(d, id, c, jewel, 3.6 - length(float2(m.x - u * 7.1, b - 13.0 - r * 6.2)), own1 + 30.0 + r * 5.0 + u, mix(g1, g2, 0.5 * hash(r * 7.0 + u * 3.0 + i)), 3.6); }
+          for (int j = 0; j < 2; j++) { float2 w = j == 0 ? float2(ax - 12.5, b - 49.0) : float2(m.x, b - 53.0); float an = atan(w.x, -w.y); put(d, id, c, jewel, (9.6 * (0.66 + 0.34 * abs(cos(an * 2.5))) - length(w)) * 0.85, own1 + 70.0 + float(j) + step(0.0, m.x) * 2.0 * (1.0 - float(j)), j == 0 ? g3 : mix(g3, amber, 0.25), 0.0); }
+        } else if (family < 8.5) {
+          // Butterflies over a brickwork of pale glass.
+          float row = floor((b - 7.0) / 12.8); float bw = s / 4.0; float bx = a / bw + 0.5 * mod(row, 2.0); d = min(d, min((0.5 - abs(fract(bx) - 0.5)) * bw, 6.4 - abs(b - 13.4 - row * 12.8))); id = floor(bx) * 3.0 + row * 31.0; float h = hash(id + seed * 5.0); c = h > 0.72 ? amber : (h > 0.60 ? mix(g3, cream, 0.6) : cream);
+          float up = 37.0 + (alt < 0.5 ? 3.0 : -4.0); float2 w = float2(ax, b - up); float sd = step(0.0, m.x); float3 k = alt < 0.5 ? g1 : g2; float3 k2 = alt < 0.5 ? g2 : g1;
+          float2 lo = spin(w + float2(0.0, 1.0), -0.72); put(d, id, c, jewel, petal(lo, 20.0, 7.4, 1.35), own1 + 41.0 + sd, mix(k, amber, 0.45), 0.0); put(d, id, c, jewel, 2.7 - length(lo - float2(12.5, 0.0)), own1 + 43.0 + sd, k2, 2.7);
+          float2 hi = spin(w, 0.62); put(d, id, c, jewel, petal(hi, 27.0, 8.8, 1.55), own1 + 45.0 + sd, k, 0.0); if (petal(hi, 27.0, 8.8, 1.55) > 0.0) { put(d, id, c, jewel, petal(hi - float2(2.0, 0.0), 14.0, 4.0, 1.1), own1 + 47.0 + sd, cream, 0.0); put(d, id, c, jewel, 3.0 - length(hi - float2(19.8, 0.0)), own1 + 49.0 + sd, k2, 3.0); }
+          put(d, id, c, jewel, min(1.7 - ax, 11.0 - abs(w.y - 1.0)), own1 + 51.0, g3, 0.0); put(d, id, c, jewel, 2.3 - length(w - float2(0.0, 13.0)), own1 + 52.0, g3, 2.3);
+        } else if (family < 9.5) {
+          // A full moon on the sea, with a star between each and the next.
+          float2 w = float2(m.x, b - 52.0); float r = length(w); float ray = floor(atan(w.x, w.y) / 0.5236 + 0.5); float side = r * sin(0.2618 - abs(atan(w.x, w.y) - ray * 0.5236)); d = min(d, min(s * 0.5 - ax, min(abs(r - 20.0), side))); id = own1 + ray + (r > 20.0 ? 20.0 : 0.0); c = r > 20.0 ? mix(g3, g2, 0.25 * hash(id)) : mix(g3, cream, 0.45);
+          put(d, id, c, jewel, 11.0 - r, own1 + 14.0, mix(cream, amber, 0.25), 11.0); float2 z = abs(float2(s * 0.5 - ax, b - 59.0)); put(d, id, c, jewel, (3.4 - sqrt(z.x + 0.01) * sqrt(z.y + 0.01) * 1.6 - max(z.x, z.y) * 0.62) * 0.8, own1 + 15.0, amber, 0.0);
+          for (int j = 0; j < 4; j++) { float v = float(j); float y = 38.0 - v * 8.0 + 2.6 * sin(6.28318 * (a / 39.8 + v * 0.37)) + 1.0 * sin(6.28318 * (a / 19.9 + v * 0.21)); float over = y - b; if (over > 0.0) { float cut = a / 31.83 + v * 0.43 + (y - b) * 0.012; float cx = (0.5 - abs(fract(cut) - 0.5)) * 31.83; d = min(over, min(cx, b - 7.0)); jewel = 0.0; id = floor(cut) * 5.0 + v * 57.0 + 7.0; c = v < 0.5 ? mix(g1, cream, 0.55) : (v < 1.5 ? g1 : (v < 2.5 ? mix(g1, g2, 0.75) : mix(g1, g3, 0.5))); float glint = 1.0 - smoothstep(5.0, 11.0, ax + 3.0 * v * 0.5); c = mix(c, cream, 0.55 * glint); } else { d = min(d, -over); } }
+        } else if (family < 10.5) {
+          // Cathedral windows: a pair of lancets and a rose in every arch.
+          d = min(d, s * 0.5 - ax); id = own1 + 1.0 + step(0.0, m.x); c = mix(g3, cream, 0.25); put(d, id, c, jewel, 3.6 - length(float2(s * 0.5 - ax, b - 61.0)), own1 + 3.0 + step(0.0, m.x), g2, 3.6);
+          float w = 17.6; float arch = b < 33.0 ? w - ax : 2.0 * w - length(float2(ax + w, b - 33.0)); put(d, id, c, jewel, arch, own1 + 5.0 + step(0.0, m.x), mix(amber, cream, 0.35), 0.0);
+          if (arch > 0.0) {
+            if (b > 53.0 || b < 40.0) { d = min(d, ax); } float lx = abs(ax - 8.8); float l = b < 27.0 ? 7.2 - lx : 14.4 - length(float2(lx + 7.2, b - 27.0)); float sd = step(0.0, m.x); if (l > 0.0) { float2 e = float2((ax - 8.8) / 9.6 + b / 13.0, (ax - 8.8) / 9.6 - b / 13.0); float2 f = 0.5 - abs(fract(e) - 0.5); d = min(l, min(f.x, f.y) * 7.7); id = own1 + 9.0 + sd * 3.0 + floor(e.x) * 5.0 + floor(e.y) * 11.0; float3 k = alt < 0.5 ? g1 : g3; c = mod(floor(e.x) + floor(e.y), 2.0) < 0.5 ? k : mix(k, g2, 0.55); } else { d = min(d, -l); }
+            float2 z = float2(m.x, b - 47.5); float r = length(z); float an = atan(z.x, z.y); float ro = 8.4 - r; if (ro > 0.0) { float f = floor(an / 1.0472 + 0.5); d = min(ro, r * sin(0.5236 - abs(an - f * 1.0472))); id = own1 + 60.0 + mod(f + 6.0, 6.0); c = mod(abs(f), 2.0) < 0.5 ? g2 : g1; jewel = 0.0; put(d, id, c, jewel, 2.9 - r, own1 + 70.0, amber, 2.9); } else { d = min(d, -ro); }
+          }
+        } else {
+          // Honeycomb, some of it full, and bees at work on it.
+          float hw1 = 477.5 / 34.0; float hr = hw1 * 0.8660; float r0 = floor((b - 8.0) / hr + 0.5); float bd = 1e6; float bd2 = 1e6; float2 z = float2(0.0); float2 z2 = float2(0.0);
+          for (int j = 0; j < 3; j++) { float r = r0 + float(j) - 1.0; float sh = mod(r + 20.0, 2.0) * 0.5; float u = floor(a / hw1 - sh + 0.5) + sh; for (int l = 0; l < 2; l++) { float uu = l == 0 ? u : (a / hw1 > u ? u + 1.0 : u - 1.0); float2 e = float2(uu * hw1, 8.0 + r * hr); float q1 = dot(e - at, e - at); if (q1 < bd) { bd2 = bd; z2 = z; bd = q1; z = e; id = uu * 4.0 + r * 37.0; } else if (q1 < bd2) { bd2 = q1; z2 = e; } } }
+          d = min(d, dot((z + z2) * 0.5 - at, normalize(z2 - z))); float h = hash(id + seed * 3.0); c = h < 0.36 ? amber : (h < 0.56 ? mix(amber, g1, 0.55) : (h < 0.68 ? g1 : (h < 0.76 ? g2 : cream))); if (h < 0.20) { put(d, id, c, jewel, 4.0 - sqrt(bd), id + 0.5, mix(amber, g2, 0.35), 4.0); }
+          float2 w = spin(float2(m.x, b - (alt < 0.5 ? 46.0 : 27.0)), alt < 0.5 ? 0.35 : -0.35); float wx = abs(w.x); put(d, id, c, jewel, petal(spin(float2(wx, w.y - 2.0), 0.42), 18.0, 4.6, 1.3), own1 + 81.0 + step(0.0, w.x), cream, 0.0); put(d, id, c, jewel, petal(spin(float2(wx, w.y - 1.0), -0.30), 13.0, 3.3, 1.3), own1 + 83.0 + step(0.0, w.x), mix(cream, g2, 0.25), 0.0);
+          float bo = (1.0 - length(float2(w.x / 4.4, (w.y + 3.0) / 9.0))) * 4.6; if (bo > 0.0) { float st = (w.y + 30.0) / 4.2; d = min(bo, (0.5 - abs(fract(st) - 0.5)) * 4.2 + 0.2); id = own1 + 90.0 + floor(st); c = mod(floor(st), 2.0) < 0.5 ? amber : g3 * 0.45; jewel = 0.0; } else { d = min(d, -bo); } put(d, id, c, jewel, 2.9 - length(w - float2(0.0, 7.6)), own1 + 99.0, g3 * 0.6, 2.9);
+        }
+      } else if (family > 4.5) {
+        // Suns coming up all round the rim, their rays crossed by an arc or two.
+        float n = 7.0 + floor(hash(seed * 13.0) * 3.0); float s = 477.5 / n; float i = floor(a / s + 0.5); float2 m = float2(a - i * s, b - 7.0); float r = length(m); float ang = atan(m.x, max(m.y, 0.001));
+        d = min(d, s * 0.5 - abs(m.x)); float rays = 11.0; float st = 3.14159 / rays; float k = floor(ang / st + 0.5); float side = r * sin(st * 0.5 - abs(ang - k * st)); float r1 = 24.0 + 4.0 * hash(seed * 43.0); float r2 = r1 + 17.0; float odd = mod(abs(k), 2.0);
+        if (r < 12.0) { d = min(d, 12.0 - r); id = 250.0; c = g1; if (r < 6.0) { d = min(d, 6.0 - r); id = 251.0; c = g2; jewel = (6.0 - r) / 6.0; } else { d = min(d, r - 6.0); } }
+        else { d = min(d, min(side, r - 12.0)); float zone = r < r1 ? 0.0 : (r < r2 ? 1.0 : 2.0); d = min(d, min(abs(r - r1), abs(r - r2))); id = 260.0 + k + zone * 20.0 + mod(abs(i), 5.0) * 70.0;
+          c = zone < 0.5 ? (odd < 0.5 ? g2 : amber) : (zone < 1.5 ? (odd < 0.5 ? amber : g1) : (odd < 0.5 ? g3 : mix(g3, cream, 0.6))); }
+      } else if (family < 1.5) {
+        // Peacock scales, each with an eye.
+        float s = 477.5 / (20.0 + 2.0 * floor(hash(seed * 13.0) * 3.0));
+        float h = 64.0 / 5.0;
+        float rad = s * 0.5;
+        float tall = h * 1.85;
+        float row = floor((b - 7.0) / h);
+        float dd = 0.0;
+        float2 z = float2(0.0);
+        for (int j = 0; j < 2; j++) {
+          float r = row + 1.0 - float(j);
+          float shift = mod(r, 2.0) * 0.5;
+          float i = floor(a / s + 0.5 - shift) + shift;
+          z = float2(a - i * s, b - 7.0 - (r + 1.0) * h);
+          dd = rad - length(float2(z.x, z.y * rad / tall));
+          id = i * 3.0 + r * 41.0;
+          if (dd > 0.0) { d = min(d, dd); c = r < 1.0 ? g1 : (r < 2.0 ? mix(g1, g3, 0.6) : (r < 3.0 ? g3 : (r < 4.0 ? amber : cream))); break; }
+          d = min(d, -dd);
+        }
+        float eye = 3.0 - length(z + float2(0.0, tall * 0.60));
+        if (eye > 0.0 && dd > 0.0) { d = eye; id += 0.5; c = g2; jewel = eye / 3.0; } else if (dd > 0.0) { d = min(d, -eye); }
+      } else {
+        // Prairie glass: a lattice of lozenges, with tall coloured ones standing in it.
+        float s = 477.5 / 20.0;
+        float2 u = float2(a / s + (b - 39.0) / 32.0, a / s - (b - 39.0) / 32.0);
+        float2 e = 0.5 - abs(fract(u) - 0.5);
+        float2 n = floor(u);
+        float slant = 1.0 / length(float2(1.0 / s, 1.0 / 32.0));
+        d = min(d, min(e.x, e.y) * slant);
+        id = n.x * 7.0 + n.y * 31.0;
+        float tier = n.x - n.y;
+        float col = mod(n.x + n.y, 4.0);
+        c = tier == 0.0 ? (col < 1.0 || col >= 2.0 && col < 3.0 ? g1 : g3) : (hash(id) > 0.6 ? amber : cream);
+        float2 mid = (fract(u) - 0.5);
+        float core = 0.26 - max(abs(mid.x), abs(mid.y));
+        if (tier == 0.0) {
+          if (core > 0.0) { d = core * slant; id += 0.5; c = g2; jewel = core / 0.26; } else { d = min(d, -core * slant); }
+        }
+      }

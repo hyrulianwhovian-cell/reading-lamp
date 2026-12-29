@@ -1,0 +1,11 @@
+// A soft-edged patch of light or shadow. A blur would have the engine draw the whole screen again whenever anything near it moves.
+uniform float2 resolution;
+uniform float4 tint;
+uniform float soft;      // how far the edge fades either way
+uniform float corner;
+half4 main(float2 p) {
+  float2 h = resolution * 0.5 - soft; float r = min(corner + soft * 0.6, min(h.x, h.y) + soft * 0.4);
+  float2 q = abs(p - resolution * 0.5) - h + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float a = clamp(0.5 - 0.5 * d / soft, 0.0, 1.0); a = a * a * (3.0 - 2.0 * a) * tint.a;
+  return half4(half3(tint.rgb * a), a);
+}

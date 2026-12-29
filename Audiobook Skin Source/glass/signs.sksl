@@ -1,0 +1,22 @@
+// One of the 26 signs: 0 to 15 the metals, 16 to 25 the surges. How far inside it u is (-1 to 1 across, y down).
+float sign1(float2 u, float i) {
+  float k = floor((i + 0.5) / 3.0); float m = i - 3.0 * k; float3 t = float3(room.eval(float2(66.0 + 129.0 * mod(k, 7.0), 1570.0 + 129.0 * step(6.5, k)) + clamp(u, -0.98, 0.98) * 64.0).rgb);
+  return ((m < 0.5 ? t.r : (m < 1.5 ? t.g : t.b)) - 0.5) * 0.375;
+}
+// The ten gems, in their order.
+float3 gem(float i) {
+  return i < 0.5 ? float3(0.16, 0.36, 0.92) : (i < 1.5 ? float3(0.42, 0.42, 0.48) : (i < 2.5 ? float3(0.90, 0.13, 0.17) : (i < 3.5 ? float3(0.93, 0.96, 1.0) : (i < 4.5 ? float3(0.10, 0.70, 0.34) :
+    (i < 5.5 ? float3(0.62, 0.09, 0.16) : (i < 6.5 ? float3(0.28, 0.72, 0.90) : (i < 7.5 ? float3(0.58, 0.26, 0.84) : (i < 8.5 ? float3(0.94, 0.55, 0.14) : float3(0.93, 0.85, 0.28)))))))));
+}
+
+// A card's suit, about 1 across each way from its middle, y up: 0 a heart, 1 a spade, 2 a diamond, 3 a club.
+float heart(float2 u) {
+  float2 q = float2(abs(u.x), u.y + 1.0) * 0.56; float2 e = q - float2(0.25, 0.75); if (q.x + q.y > 1.0) { return (0.35355 - length(e)) / 0.56; }
+  float2 f = q - 0.5 * max(q.x + q.y, 0.0); float2 g = q - float2(0.0, 1.0); return -sqrt(min(dot(g, g), dot(f, f))) * sign(q.x - q.y) / 0.56;
+}
+float suit(float2 u, float k) {
+  float x = abs(u.x); if (k < 0.5) { return heart(u); } if (k > 1.5 && k < 2.5) { return (1.0 - x / 0.74 - abs(u.y)) * 0.59; }
+  float stem = min(0.10 + 0.22 * clamp(-u.y - 0.45, 0.0, 1.0) - x, min(u.y + 1.0, 0.1 - u.y));
+  return max(k > 2.5 ? max(0.44 - length(float2(x, u.y - 0.50)), 0.44 - length(float2(x - 0.48, u.y + 0.18))) : heart(float2(u.x, 0.14 - u.y) * 1.12) / 1.12, stem);
+}
+

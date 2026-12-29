@@ -1,0 +1,97 @@
+// A leaded glass lampshade. The book's title picks the pattern (seed) and its cover gives the glass its colours.
+// Drawn in a space 172 wide and 108 high whatever the node's size.
+uniform shader room;      // for the signs
+uniform float2 resolution;
+uniform float pixelRatio;
+uniform float light;
+uniform float seed;
+uniform float family;     // which of the designs in this file: glass/ in the source has a file for each set of them
+uniform float4 pane1;     // the glass: the strongest colour of the cover, the next two,
+uniform float4 pane2;
+uniform float4 pane3;
+uniform float4 paneC;     // and cream and amber to go with them
+uniform float4 paneA;
+uniform float4 metal;     // the cap, the knob and the rim
+uniform float grey;       // the cover is black and white: smoked, opal and clear glass
+uniform float spot;       // though with a spot of colour, which the flowers keep
+
+// Without a sine, so every device picks the same pattern.
+float hash(float x) { x = fract(x * 0.1031 + 0.071); x *= x + 33.33; x *= x + x; return fract(x); }
+float hash2(float2 q) {
+  float3 v = fract(float3(q.x, q.y, q.x + seed * 61.0) * 0.1031);
+  v += dot(v, v.yzx + 33.33);
+  return fract((v.x + v.y) * v.z);
+}
+float soft(float2 q) {
+  float2 c = floor(q);
+  float2 f = fract(q);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(c), hash2(c + float2(1.0, 0.0)), f.x), mix(hash2(c + float2(0.0, 1.0)), hash2(c + float2(1.0, 1.0)), f.x), f.y);
+}
+// A petal from the origin along +x: how far inside it a point is.
+float petal(float2 q, float len, float wide, float tip) {
+  float r = clamp(q.x / len, 0.0, 1.0);
+  float in1 = wide * sin(3.14159 * pow(r, tip)) - abs(q.y);
+  return min(in1, min(q.x, len - q.x) + 0.6);
+}
+float2 spin(float2 q, float a) { return float2(q.x * cos(a) + q.y * sin(a), q.y * cos(a) - q.x * sin(a)); }
+float bone(float2 q, float2 a, float2 b, float r) { float2 e = b - a; return r - length(q - a - e * clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0)); }   // a limb from a to b
+
+// Sets a piece of glass over what's there: in1 is how far inside it this is, and gem how far to its middle if it's domed.
+void put(inout float d, inout float id, inout float3 c, inout float jewel, float in1, float n, float3 k, float gem) {
+  if (in1 > 0.0) { d = in1; id = n; c = k; jewel = gem > 0.0 ? in1 / gem : 0.0; } else { d = min(d, -in1); }
+}
+
+//MORE
+
+float capEdge(float x) { return 31.6 + 1.5 * abs(cos(asin(clamp(x / 37.5, -1.0, 1.0)) * 5.5)); }
+float dome(float t) { return 82.0 * pow(max(1.0 - pow(clamp(t, 0.0, 1.0), 2.2), 0.0), 0.52); }
+
+half4 main(float2 p) {
+  float k = resolution.x / 172.0;
+  float2 q = p / k;
+  float aa = 1.0 / max(k * pixelRatio, 0.5);
+  float x = q.x - 86.0;
+  float t = clamp((98.0 - q.y) / 74.0, 0.0, 1.0);
+  float hw = dome(t);
+  float steep = (dome(t - 0.01) - dome(t + 0.01)) / 1.48;
+  float4 o = float4(0.0);
+
+  float inside = min((hw - abs(x)) / sqrt(1.0 + steep * steep), 98.0 - q.y);
+  if (inside > -aa && q.y > 25.0) {
+    // The cover's colours, picked out by the program.
+    float3 g1 = pane1.rgb; float3 g2 = pane2.rgb; float3 g3 = pane3.rgb; float3 cream = paneC.rgb; float3 amber = paneA.rgb;
+
+    // Where this is on the dome: round it, and up it from the rim, in the same units.
+    float turnA = asin(clamp(x / max(hw, 0.01), -1.0, 1.0));
+    float a = turnA * 76.0;
+    float b = asin(t) * 74.0;
+    float2 at = float2(a, b);
+    float d = 99.0;      // to the nearest lead
+    float id = 0.0;
+    float3 c = cream;
+    float jewel = 0.0;
+
+    if (b < 7.0) {
+      // The border along the rim.
+      float n = 477.5 / 34.0;
+      float i = floor(a / n + 0.5);
+      d = min(n * 0.5 - abs(a - i * n), 7.0 - b);
+      id = i + 300.0;
+      c = mod(abs(i), 2.0) < 0.5 ? g1 : mix(g1, g2, 0.6);
+    } else if (b > 71.0) {
+      // A narrow band, and the tapering tiles of the crown over it.
+      float over = step(77.0, b);
+      float n = over > 0.5 ? 477.5 / 22.0 : 477.5 / 30.0;
+      float i = floor(a / n + 0.5);
+      d = n * 0.5 - abs(a - i * n);
+      if (over < 0.5) { d = min(d, min(b - 71.0, 77.0 - b)); id = i + 400.0; c = amber; }
+      else {
+        float row = step(93.0, b);
+        d = min(d, min(b - 77.0, abs(b - 93.0)));
+        id = i + 500.0 + row * 50.0;
+        float h = hash(id + seed * 31.0);
+        c = h > 0.72 ? mix(amber, g1, 0.35) : (h > 0.42 ? amber : cream);
+      }
+    } else {
+      d = min(b - 7.0, 71.0 - b);

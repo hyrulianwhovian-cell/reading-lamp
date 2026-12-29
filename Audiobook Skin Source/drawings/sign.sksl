@@ -1,0 +1,15 @@
+// Which chapter's playing: 1 a ribbon laid in from the edge, 2 a rubber-stamped ring, 3 a lit bar of metal. 4 is a printer's flourish, and 5 an arrow in pencil.
+uniform float2 resolution;
+uniform float kind;
+uniform float4 tint;
+float cov(float d) { return clamp(0.5 - d * 2.0, 0.0, 1.0); }
+float hash(float2 q) { float3 v = fract(q.xyx * 0.1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+half4 main(float2 p) {
+  float2 s = resolution; float2 q = p - s * 0.5; float3 c = tint.rgb; float a = 0.0;
+  if (kind < 1.5) { a = cov(max(abs(q.y) - 6.5, p.x - s.x + 7.0 * (1.0 - abs(q.y) / 6.5) + 0.5)); c *= 0.62 + 0.34 * sin(p.x * 0.13 + 1.2) * 0.5 + 0.20 * smoothstep(5.0, -5.0, q.y); c *= 1.0 - 0.25 * cov(abs(abs(q.y) - 5.2) - 0.2); }
+  else if (kind < 2.5) { float2 e = abs(q) - s * 0.5 + 8.0; float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 6.5; a = max(cov(abs(d) - 0.8), 0.6 * cov(abs(d + 3.0) - 0.35)); a *= 0.55 + 0.45 * step(0.22, hash(floor(p * 1.6))); a *= 0.8; }
+  else if (kind < 3.5) { a = 0.20 * exp(-p.x / (s.x * 0.45)) * smoothstep(0.0, 3.0, p.y) * smoothstep(0.0, 3.0, s.y - p.y); a = max(a, cov(p.x - 3.0)); }
+  else if (kind > 4.5) { float y = q.y + 1.1 * sin(p.x * 0.22); float x = s.x - 5.0 - p.x; float sh = max(abs(y) - 0.85, max(-x, 2.0 - p.x)); float hd = max(abs(abs(q.y + 1.1 * sin((s.x - 5.0) * 0.22)) - x * 0.62) * 0.85 - 0.85, max(-x, x - 8.5)); a = max(cov(sh), cov(hd)) * (0.62 + 0.38 * step(0.25, hash(floor(p * 1.5)))); }
+  else { float x = abs(q.x); float w = s.x * 0.5; float wave = 3.2 * sin(x * 0.17) * smoothstep(w, 8.0, x); a = cov(abs(q.y - wave) - 0.9 * (1.0 - x / w)) * step(9.0, x); a = max(a, cov(abs(q.y + wave) - 0.5 * (1.0 - x / w)) * step(9.0, x)); a = max(a, cov(x + abs(q.y) * 1.2 - 5.0) * (1.0 - cov(x + abs(q.y) * 1.2 - 2.0))); }
+  a *= tint.a; return half4(half3(c * a), a);
+}
