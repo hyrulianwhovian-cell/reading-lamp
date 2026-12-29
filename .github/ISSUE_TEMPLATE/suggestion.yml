@@ -6,7 +6,11 @@ body:
     id: kind
     attributes:
       label: What sort?
-      options: [A design (lamp, wallpaper, bookmark, animal…), An author or themed pack, A setting or feature, Something else]
+      options:
+        - "A design: lamp, wallpaper, bookmark, animal…"
+        - An author or themed pack
+        - A setting or feature
+        - Something else
     validations:
       required: true
   - type: textarea

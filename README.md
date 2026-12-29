@@ -8,12 +8,12 @@ Your book stands on a shelf under a stained-glass lamp, with its whole cover sho
 
 ## Install
 
-1. Download `Reading Lamp.plexampskin` from the latest release.
+1. Download the `.plexampskin` file from the [latest release](https://github.com/hyrulianwhovian-cell/reading-lamp/releases/latest).
 2. In Plexamp, open the menu, then **Skin…**, then **…**, then **Open Skin…**, and choose the file.
 
 ## Something wrong, or an idea?
 
-Open an issue. There's a form for problems and one for suggestions.
+[Open an issue](https://github.com/hyrulianwhovian-cell/reading-lamp/issues/new/choose). There's a form for problems and one for suggestions.
 
 ## Build it
 
