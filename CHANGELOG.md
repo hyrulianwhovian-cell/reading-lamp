@@ -3,6 +3,7 @@
 ## Next
 
 - Rate the chapter you're on from the Contents page: tap a star, or slide along them. Half stars and hearts work too.
+- Eleven bookmarks change as the book goes on: the candle burns down, the leaf turns, the fern uncurls, and more.
 
 ## 1.1.1
 
