@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.1.1
 
 - US spelling throughout.
 
