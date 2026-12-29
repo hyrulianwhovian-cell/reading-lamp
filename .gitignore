@@ -9,3 +9,4 @@
 /Audiobook Skin Source/listing/**/*.png
 __pycache__/
 *.new
+/checks/engine/

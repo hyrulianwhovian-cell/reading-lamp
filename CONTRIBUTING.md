@@ -18,6 +18,10 @@ Pull requests go to `develop`. Add a line to [CHANGELOG.md](CHANGELOG.md) for an
 - The Decorate format can't change: `KINDS` and `SLOTS` in `decorate.py` stay as they are, and new kinds go at the end of `TRIMS`.
 - Everything that varies from book to book can be chosen in Decorate.
 
+## Before merging
+
+Build the skin and run `node checks/run.mjs`. See [checks/README.md](checks/README.md).
+
 ## Where things are
 
 - `Audiobook Skin Source/build.py` builds the skin; `decorate.py` is the Decorate feature.
