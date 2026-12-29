@@ -4,7 +4,7 @@
 
 Open **Skin Settings** in Plexamp to change these. They apply to every book. To change just one book, use [Decorate](decorate.md) instead.
 
-Many settings offer **Everything** or **Only the ones I choose**. The second opens a list of switches, and books pick only from the designs you leave on. Every design is named on the [designs page](designs.md).
+Many settings offer **Everything** or **Only the ones I choose**. The second opens a list of switches, and books pick only from the designs you leave on. The [designs page](designs.md) has pictures of them all.
 
 ## The room
 
