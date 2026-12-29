@@ -58,4 +58,6 @@
         float3 fire = float3(1.0, 0.92, 0.42); float2 e = float2(ax - 9.5, q1.y - 4.6); put(d, id, c, jewel, min(e.y + 3.0, (3.4 - e.y) * 0.62 - abs(e.x + 0.35 * e.y) * 0.80 + 0.8), own1 + 63.0 + sd, fire, 0.0); put(d, id, c, jewel, min(q1.y + 2.6, (1.8 - q1.y) * 0.45 - ax * 0.89), own1 + 65.0, fire, 0.0);
         float mouth = min(q1.y + 11.0 - 0.030 * ax * ax, -3.6 + 0.022 * ax * ax - q1.y) * 0.9; mouth = min(mouth, 17.0 - ax); float tooth = abs(mod(ax, 8.0) - 4.0) < 1.7 ? 1.0 : 0.0; float up = -6.4 + 0.024 * ax * ax; if (mouth > 0.0 && tooth > 0.5 && q1.y > up && ax < 14.0) { d = min(d, min(q1.y - up, 1.7 - abs(mod(ax, 8.0) - 4.0))); } else { put(d, id, c, jewel, mouth, own1 + 66.0, fire, 0.0); if (mouth > 0.0 && ax < 14.0) { d = min(d, q1.y > up ? abs(abs(mod(ax, 8.0) - 4.0) - 1.7) : length(float2(max(abs(mod(ax, 8.0) - 4.0) - 1.7, 0.0), up - q1.y))); } }
       }
+      float hi0 = max(c.r, max(c.g, c.b)); float s0 = (hi0 - min(c.r, min(c.g, c.b))) / max(hi0, 0.01);
+      c = mix(fitted(c, g1, g2, g3, cream), c, stays(c, TELLING));
       float lm = dot(c, float3(0.3, 0.59, 0.11)); c = mix(c, float3(0.97, 0.99, 1.02) * lm, grey * (1.0 - 0.5 * spot));

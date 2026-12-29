@@ -65,7 +65,7 @@ half4 main(float2 p) {
     // Where this is on the dome: round it, and up it from the rim, in the same units.
     float turnA = asin(clamp(x / max(hw, 0.01), -1.0, 1.0));
     float a = turnA * 76.0;
-    float b = asin(t) * 74.0;
+    float b = asin(t) * 74.0;//RIM
     float2 at = float2(a, b);
     float d = 99.0;      // to the nearest lead
     float id = 0.0;

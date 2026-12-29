@@ -1,0 +1,14 @@
+uniform float signature;      // the lamp keeps most of its own colours, as it does for the author's books
+// The cover's colours in place of a pane's own: which of them goes by the pane's hue, and how light it is stays as it was, so the
+// picture still reads. Reds and golds take the first colour, greens the third, blues the second; what has no colour goes to cream.
+float3 toned(float3 p, float v) { float l = dot(p, float3(0.3, 0.59, 0.11)); if (v < l) { float n = v / max(l, 0.01); float3 deep = pow(p / max(p.r, max(p.g, p.b)), float3(1.0 + 1.1 * (1.0 - n))); return min(deep * (v / max(dot(deep, float3(0.3, 0.59, 0.11)), 0.01)), 1.0); } return mix(p, float3(1.0, 0.98, 0.93), (v - l) / max(1.0 - l, 0.01)); }
+float3 fitted(float3 c, float3 g1, float3 g2, float3 g3, float3 cream) {
+  float hi = max(c.r, max(c.g, c.b)); float lo = min(c.r, min(c.g, c.b)); float s = (hi - lo) / max(hi, 0.01); float v = dot(c, float3(0.3, 0.59, 0.11)); float e = max(hi - lo, 0.001);
+  float h = hi == c.r ? (c.g - c.b) / e : (hi == c.g ? 2.0 + (c.b - c.r) / e : 4.0 + (c.r - c.g) / e); h = h < 0.0 ? h + 6.0 : h;
+  float green = smoothstep(1.25, 1.65, h) * (1.0 - smoothstep(2.75, 3.15, h)); float blue = smoothstep(2.75, 3.15, h) * (1.0 - smoothstep(5.05, 5.45, h));
+  float3 k = toned(g1, v) * (1.0 - green - blue) + toned(g3, v) * green + toned(g2, v) * blue;
+  float3 plain = v > 0.55 ? toned(cream, v) : toned(mix(g2, float3(0.5), 0.45), v);
+  return mix(plain, k, smoothstep(0.10, 0.34, s));
+}
+// How much of a pane's own colour stays: most of it for a signature lamp; else none, but for the one piece some pictures are lost without.
+float stays(float3 c, bool telling) { float hi = max(c.r, max(c.g, c.b)); float s = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.01); return signature > 0.5 ? mix(0.50, 0.78, smoothstep(0.2, 0.7, s)) : (telling ? 0.88 : 0.0); }
