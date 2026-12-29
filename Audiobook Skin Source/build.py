@@ -26,13 +26,17 @@ def save(path,data):
 # out the rest. glassN is 0-23 for the ordinary lamps, then the themed ones by their numbers; the others go the same way.
 from thin import thin, unread
 from small import small
-GLASS=[("plain1",[],0,12,0),("plain2",["more"],12,24,12),("themed1",["signs"],24,37,12),("themed2",["more"],37,44,37)]     # designs, extras, first glassN, one past the last, what to take off
+GLASS=[("plain1",[],0,12,0),("plain2",["more"],12,24,12),("themed1",["fit","signs"],24,37,12),("themed2",["fit","more"],37,44,37)]     # designs, extras, first glassN, one past the last, what to take off
 def piece(n): return open(os.path.join(HERE,"glass",n+".sksl"),encoding="utf8").read()
 def drawing(n): return open(os.path.join(HERE,"drawings",n+".sksl"),encoding="utf8").read()
+# The themed lamps take the cover's colours, but for these, which would be lost without one piece of their own: the two hion lines,
+# Gatsby's green light, the Emerald City's towers and the jack-o'-lantern.
+TELLING={26:"s0 > 0.7",32:"c.g > 0.8 && c.g - c.r > 0.3",40:"c.g > 0.6 && c.g - c.r > 0.24 && c.b > 0.31",43:"s0 > 0.86 || hi0 > 0.99 && c.b < 0.5"}
 SHADERS={}      # those made here, by name
 for body,more,first,end,off in GLASS:
     code=piece("head").replace("//MORE\n","".join(map(piece,more)))+piece(body)+piece("tail")
-    for n in range(first,end): SHADERS[f"glass{n}"]=thin(code,{"family":n-off},{})
+    code=code.replace("//RIM"," if (b < 71.0) { b = 7.0 + b * 0.9014; }" if body.startswith("themed") else "")      # no stripes along the rim of a themed one: the picture goes down to it
+    for n in range(first,end): SHADERS[f"glass{n}"]=thin(code.replace("TELLING",TELLING.get(n,"false")),{"family":n-off},{})
 UNDER={13:6,14:2,15:7,16:2,17:8,18:0}      # the ordinary coat a themed cat has under what it wears
 for n in range(13): SHADERS[f"cat{n}"]=thin(drawing("cat"),{"fur":n},{"is":"fur"})
 for n in range(13,19): SHADERS[f"cat{n}"]=thin(drawing("cat2"),{"fur":n},{"who":"fur","is":"under"},{"under":UNDER[n]})
@@ -71,6 +75,7 @@ out float rehearse;                  // and which of them is being drawn out of 
 out float sheetW, sheetH, sheetX, sheetY;                    // which picture of the wallpaper
 state float grey, spot;              // the cover is black and white; with a spot of colour on it
 state float coverLum;
+state float faded;                  // the cover has no more than a tint all over, like an old photograph
 state color tone;                    // the colour there is most of on it
 state float lot2, lot3, lot4;        // more numbers from the title, 0-996, that the rest is picked by
 state bool ready, arriving;
@@ -93,7 +98,7 @@ state float fold;                    // where the open pages lie along the seek 
 out float lampX, lampY, lampW, lampH;   // where the lamp hangs
 out float turn, perch, mothX, mothY;
 out float push, pushT, wayY, wayW, coverTop;       // for a coin: the metal Pushed against and how long since; the middle of its path, and its stretch; and where the cover starts below it
-out float catN, mouseN, treatN, cheeseN, metalN, glassN;
+out float catN, mouseN, treatN, cheeseN, metalN, glassN, ownGlass;      // ownGlass: a themed lamp in its signature colours
 out color metal, gilt;                // the lamp's castings, and the same metal polished: the chains, the paper, the shelf
 out float paperN, shelfN, front;        // which wallpaper and shelf, and how flat the shelf's front is
 out float mouseOut, catEyes, catGaze, petTime;
@@ -203,6 +208,7 @@ FIND_author
     kind = mod(lot2 + lot4, 2.0) < 0.5 ? max(kind - 2.0, 0.0) : 12.0 + mod(lot3, 12.0);
     paperN = among(mod(lot3 + lot4, 2.0) < 0.5 ? mod(lot, 12.0) : 12.0 + mod(lot2, 12.0), MASK_wallpaper, lot2 + lot3);
     shelfN = among(mod(floor(lot / 12.0), 8.0), MASK_shelf, lot2 + lot4);
+    ownGlass = 0.0;
     glassN = among(kind, MASK_glass, lot + lot2);
     markN = among(mod(floor(lot3 / 14.0), 24.0), MASK_bookmark, lot + lot2 + lot4);
     edgeN = among(mod(lot4, 12.0), MASK_edges, lot + lot3);
@@ -225,7 +231,7 @@ DRAW_moth
         float whosePack = 0.0; float own_wallpaper = 0.0; float own_glass = 0.0; float own_cat = 0.0; float own_mouse = 0.0; float own_treat = 0.0; float own_bookmark = 0.0; float own_moth = 0.0;
 OWN_author
         if (own_wallpaper > 0.5) { paperN = OWN_wallpaper; }
-        if (own_glass > 0.5) { glassN = OWN_glass; }
+        if (own_glass > 0.5) { glassN = OWN_glass; ownGlass = 1.0; }
         if (own_cat > 0.5) { catN = OWN_cat; }
         if (own_mouse > 0.5) { mouseN = OWN_mouse; }
         if (own_treat > 0.5) { treatN = OWN_treat; }
@@ -314,9 +320,9 @@ OWN_author
     flut = flut > 0.01 ? flut - flut * 2.6 * h : 0.0;
 
     // The moth goes round the lamp while there's a story on, and settles on the shade when it stops.
-    // It rests there now and then too: half a minute's flying, then a minute off.
-    roam = playing ? mod(roam + realDt, 90.0) : 0.0;
-    perch = skin.ease(playing && roam < 32.0 && !resting && critters > 0.5 ? 0.0 : 1.0, 1.6);
+    // It rests there now and then too: half a minute's flying, then half a minute off, its wings slowly opening and closing.
+    roam = playing ? mod(roam + realDt, 60.0) : 0.0;
+    perch = skin.ease(playing && roam < 30.0 && !resting && critters > 0.5 ? 0.0 : 1.0, 1.6);
     if (skin.changed(tick30)) { mothT = time; }
     float mt = mothT * 0.9;
     float2 fly = flown(mt, lampW);
@@ -349,6 +355,7 @@ OWN_author
         float some = 0.0;
         float much = 0.0;
         float sum = 0.0;
+        float bright = 0.0;
         float3 mean = float3(0.0);
         coverLum = 0.0;
         for (int i = 0; i < 196; i++) {
@@ -358,25 +365,33 @@ OWN_author
             much += chroma > 0.28 ? 1.0 : 0.0;
             mean += c * chroma;
             sum += chroma;
+            bright += max(c.r, max(c.g, c.b));
             coverLum += dot(c, float3(0.3, 0.59, 0.11)) / 196.0;
         }
         grey = 1.0 - smoothstep(0.14, 0.30, some / 196.0);
         spot = smoothstep(0.010, 0.035, much / 196.0);
+        faded = spot < 0.5 && sum < 0.26 * bright ? 1.0 : 0.0;
         mean = mean / max(sum, 0.001);
         tone = skin.rgb(mean.r, mean.g, mean.b);
     }
     if (newArt || newLead || !ready) {
         // The lamp's glass: the cover's three strongest colours, each apart from the ones before, out of 25 places on it;
-        // classic ruby, amber and green without any.
+        // classic ruby, amber and green without any. It's never given a colour the cover hasn't got: what's missing is a pale and a
+        // deep shade of the first, and on a faded cover the first is a soft one too.
         float3 k1 = hsvOf(float4(artAccent).rgb); float3 k2 = float3(0.0); float3 k3 = float3(0.0); float b1 = 9.0; float b2 = -1.0; float b3 = -1.0;
         if (worth(k1) <= 0.12) { b1 = -1.0; k1 = float3(0.0); }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s); if (w > b1) { b1 = w; k1 = s; } }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s) * smoothstep(0.03, 0.16, apart(s.x, k1.x)); if (w > b2) { b2 = w; k2 = s; } }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s) * smoothstep(0.03, 0.14, min(apart(s.x, k1.x), apart(s.x, k2.x))); if (w > b3) { b3 = w; k3 = s; } }
-        if (b1 < 0.14) { k1 = float3(0.985, 0.8, 0.8); }
-        if (b2 < 0.07) { k2 = float3(fract(k1.x + 0.09), 0.75, 0.9); }
-        if (b3 < 0.05) { k3 = float3(apart(k1.x, 0.38) > 0.12 ? 0.38 : 0.08, 0.7, 0.65); }
+        bool none = b1 < 0.14 && skin.sat(tone) < 0.05; bool own2 = none || b2 >= 0.07; bool own3 = none || b3 >= 0.05;
+        if (b1 < 0.14 && !none) { k1 = hsvOf(float4(tone).rgb); }
+        else if (b1 < 0.14) { k1 = float3(0.985, 0.8, 0.8); }
+        if (b2 < 0.07) { k2 = float3(own2 ? fract(k1.x + 0.09) : k1.x, 0.75, 0.9); }
+        if (b3 < 0.05) { k3 = float3(own3 ? (apart(k1.x, 0.38) > 0.12 ? 0.38 : 0.08) : k1.x, 0.7, 0.65); }
         float3 g1 = rgbOf(float3(k1.x, clamp(k1.y * 1.25, 0.62, 0.90), 0.86)); float3 g2 = rgbOf(float3(k2.x, clamp(k2.y * 1.25, 0.58, 0.86), 0.93)); float3 g3 = rgbOf(float3(k3.x, clamp(k3.y * 1.25, 0.55, 0.85), 0.66));
+        if (faded > 0.5) { g1 = rgbOf(float3(k1.x, 0.56, 0.80)); }
+        if (!own2) { g2 = rgbOf(float3(k1.x, 0.24, 0.93)); }
+        if (!own3) { g3 = rgbOf(float3(k1.x, 0.62, 0.42)); }
         float3 cr = mix(float3(1.0, 0.90, 0.68), rgbOf(float3(k1.x, 0.22, 1.0)), 0.30); float3 am = mix(float3(0.97, 0.72, 0.36), rgbOf(float3(k2.x, 0.50, 0.95)), 0.45);
         g1 = mix(g1, float3(0.34, 0.35, 0.38), grey * (1.0 - spot)); g2 = mix(g2, float3(0.80, 0.81, 0.83), grey); g3 = mix(g3, float3(0.21, 0.22, 0.25), grey); cr = mix(cr, float3(0.95, 0.94, 0.91), grey); am = mix(am, float3(0.62, 0.63, 0.65), grey);
         pane1 = skin.rgb(g1.r, g1.g, g1.b); pane2 = skin.rgb(g2.r, g2.g, g2.b); pane3 = skin.rgb(g3.r, g3.g, g3.b); paneC = skin.rgb(cr.r, cr.g, cr.b); paneA = skin.rgb(am.r, am.g, am.b);
@@ -474,7 +489,7 @@ def shade():
     return {"type":"box","style":{"position":"absolute","left":0,"right":0,"top":0,"alignItems":"center"},"children":[
      {"type":"box","rotate":"=swing / skin.tau","translateX":"=-sin(swing) * 190.0","translateY":"=lampTier == 5.0 ? -50.0 : 0.0","children":[
       *[{"type":"box","when":f"=lampTier == {i}.0","style":{"width":w,"height":w*108/172}} for i,w in enumerate(LAMPS)],
-      *designs("glass","glassN",0,44,{"light":"=sqrt(light)","seed":"=lampSeed","pane1":"=pane1","pane2":"=pane2","pane3":"=pane3","paneC":"=paneC","paneA":"=paneA","metal":"=metal","grey":"=grey","spot":"=spot"},radius=SOFT,density=3,style=FILL)]}]}
+      *designs("glass","glassN",0,44,{"light":"=sqrt(light)","seed":"=lampSeed","pane1":"=pane1","pane2":"=pane2","pane3":"=pane3","paneC":"=paneC","paneA":"=paneA","metal":"=metal","grey":"=grey","spot":"=spot","signature":"=ownGlass"},radius=SOFT,density=3,style=FILL)]}]}
 parts={
  "book":{"type":"box","as":"book","contain":True,"containAlign":"center end","style":{"width":"100%","height":"100%","aspectRatio":"art"},"children":[
    # The mouse is drawn for a moment as each book opens, while it's still out of sight behind the cover, so that it's ready to come out.
@@ -579,7 +594,7 @@ root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
   p.alpha = glow ? 0.16 * on : mix(0.15, 0.32, on) * (1.35 - part);
   p.color = glow ? #4a9cff : skin.mixc(#62aaff, #c4e6ff, on);
 }"""},
-        *designs("moth","mothN",0,20,{"flap":"=perch > 0.98 ? 0.75 : 0.5 + 0.5 * sin(mothT * 34.0)","beat":"=perch > 0.98 ? 0.0 : mothT","light":"=light"}," && critters > 0.5 && out01 < 0.99",
+        *designs("moth","mothN",0,20,{"flap":"=perch > 0.98 ? 0.68 + 0.24 * sin(mothT * 2.2) : 0.5 + 0.5 * sin(mothT * 34.0)","beat":"=perch > 0.98 ? 0.0 : mothT","light":"=light"}," && critters > 0.5 && out01 < 0.99",
           opacity="=1.0 - out01",rotate="=perch > 0.98 ? -0.06 : 0.05 * sin(mothT * 2.3)",translateX="=mothX - sin(swing) * 210.0",translateY="=mothY",style={"position":"absolute","left":"50%","marginLeft":-15,"top":93,"width":30,"height":30},landscape={"style":{"top":65}})
         ]},
       {"type":"box","when":"landscape","style":{"flex":1,"minWidth":0,"justifyContent":"center","paddingRight":56,"paddingTop":44},"children":[{"use":"names"}]}]},

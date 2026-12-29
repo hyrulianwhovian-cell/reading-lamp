@@ -105,4 +105,6 @@
           put(d, id, c, jewel, min(first ? y1 : y2, 9.0), cut + 100.0, first ? mg : cy, 0.0); if ((first ? y1 : y2) > 0.0) { d = min(d, cd); } put(d, id, c, jewel, first ? y2 : y1, cut + 160.0, first ? cy : mg, 0.0); if ((first ? y2 : y1) > 0.0) { d = min(d, cd); }
           for (int j = 0; j < 4; j++) { float v = float(j); float2 e = float2(12.5 - 2.7 * v, 4.0 - 0.45 * v); float2 z = float2(m.x - 1.1 * sin(v * 2.3 + i), b - 11.0 - 6.7 * v + 0.42 * v * v); put(d, id, c, jewel, (1.0 - length(z / e)) * e.y, own1 + 14.0 + v, mix(float3(0.36, 0.37, 0.42), float3(0.60, 0.58, 0.58), hash(own1 + v)), 0.0); }
         }
-        float lm = dot(c, float3(0.3, 0.59, 0.11)); c = mix(c, float3(0.97, 0.99, 1.02) * lm, grey * (1.0 - 0.5 * spot));
+        float hi0 = max(c.r, max(c.g, c.b)); float s0 = (hi0 - min(c.r, min(c.g, c.b))) / max(hi0, 0.01);
+      c = mix(fitted(c, g1, g2, g3, cream), c, stays(c, TELLING));
+      float lm = dot(c, float3(0.3, 0.59, 0.11)); c = mix(c, float3(0.97, 0.99, 1.02) * lm, grey * (1.0 - 0.5 * spot));

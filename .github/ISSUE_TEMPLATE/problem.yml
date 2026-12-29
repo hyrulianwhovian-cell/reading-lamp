@@ -1,0 +1,35 @@
+name: Something's wrong
+description: A crash, a glitch, or something that looks off
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? A screenshot helps a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where?
+      options: [Android phone or tablet, iPhone or iPad, Windows, Mac, Linux, Other]
+    validations:
+      required: true
+  - type: input
+    id: plexamp
+    attributes:
+      label: Plexamp version
+      placeholder: "5.0.2"
+    validations:
+      required: true
+  - type: input
+    id: skin
+    attributes:
+      label: Reading Lamp version
+      description: Or roughly when you downloaded it.
+  - type: input
+    id: book
+    attributes:
+      label: Which book?
+      description: The title decides the room, so this helps if it only happens with one.
