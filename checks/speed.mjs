@@ -1,0 +1,5 @@
+import {boot,skin} from './lib.mjs'; const k=await boot(); const E=k.SkinEngine; const cs=k.MakeSurface(300,300); cs.getCanvas().clear(k.parseColorString('#6e2430')); const im=cs.makeImageSnapshot();
+const es=process.argv.slice(2).map(d=>{const e=new E(JSON.stringify(skin(d)),1); if(e.error())throw e.error(); e.setBeside(false); e.layout(402,874,0,0,0,0,1,false,true,false); e.setText({title:'C',artist:'A',album:'The Red Orchard'}); e.setCover(im); return e});
+let pos=700; const go=(e,n,p)=>{const t=performance.now(); let nd=0; for(let i=0;i<n;i++){pos+=1/30; e.setPlayback({track:1,artId:1,position:pos,duration:1860,playing:p,volume:.5,queuePosition:4,queueLength:9}); e.frame(1/30,!!p,0,0); if(e.needsDraw())nd++} return [(performance.now()-t)/n,nd/n]};
+for(const e of es)go(e,300,1); for(let r=0;r<3;r++)console.log('playing, ms a frame of thinking old/new',es.map(e=>go(e,1500,1)[0].toFixed(3)).join(' / '));
+for(const e of es)go(e,1200,0); console.log('left paused: share of frames drawn old/new',es.map(e=>go(e,600,0)[1].toFixed(2)).join(' / '))

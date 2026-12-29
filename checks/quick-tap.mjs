@@ -1,0 +1,7 @@
+// the book changes, and Decorate's tapped before the next frame (or n frames later): is there a place for the new book?
+import {boot,skin} from './lib.mjs'; const k=await boot(); const J=JSON.stringify(skin(process.argv[2])); let bad=0,out=[];
+for(const pl of [0,1])for(const gap of [0,1,2,5,30]){const e=new k.SkinEngine(J,1); if(e.error())throw e.error(); e.setVariables({}); e.layout(412,915,0,0,0,0,1,false,true,false); let n=1; const fr=q=>{for(let i=0;i<q;i++){e.setPlayback({track:n,artId:n,position:9,duration:600,playing:!!pl,queuePosition:1,queueLength:1}); e.frame(1/60,!!pl,0,0)}};
+ const tap=l=>{const c=e.controls().filter(x=>x.label===l).at(-1); if(!c)return 'no key '+l; const px=c.x+c.width/2,py=c.y+c.height/2; e.act(e.controls().filter(q=>px>=q.x&&px<=q.x+q.width&&py>=q.y&&py<=q.y+q.height).at(-1).action)};
+ e.setText({title:'c',artist:'A',album:'Tidewrack 04 What the Harbour Kept'}); fr(90); tap("Decorate this book's room"); fr(3); tap('Next design'); fr(3); tap('Keep'); fr(3); tap('Done'); fr(90);
+ n=2; e.setText({title:'c',artist:'B',album:'Saltmarsh'}); fr(gap); tap("Decorate this book's room"); fr(5); const opened=e.value('view'); if(opened!==1){tap("Decorate this book's room"); fr(5)} tap('Next design'); fr(5); const w=e.textNodes().map(x=>x.text).find(x=>/^(Keep|Full|Done)/.test(x)); if(e.value('slot')<0)bad++; out.push(`${pl?'playing':'paused'} gap ${gap}: slot ${e.value('slot')} used ${e.value('used')} "${w}"${opened!==1?' (second tap)':''}`)}
+console.log(out.join('\n')); console.log('no place given:',bad);
