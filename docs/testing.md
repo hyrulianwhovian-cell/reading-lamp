@@ -8,7 +8,7 @@
 |---|---|
 | **Automatic checks** | 22 checks run on a PC before each release, using the skins site's own engine. They cover every setting, choosing and keeping rooms, turning the screen, and layouts at different sizes. See [checks](../checks/README.md). |
 | **Windows** | Used day to day in Plexamp for Windows. |
-| **Android emulator** | Used to catch problems that only happen on Android. For 1.1.0, that meant going through nearly every design in Decorate, all eight contents pages, turning the screen, and restarting Plexamp, with no drawing errors. |
+| **Android emulator** | Used to catch problems that only happen on Android. For 1.1.0, that meant going through nearly every design in Decorate, all eight contents pages, turning the screen, and restarting Plexamp, with no drawing errors. For the bookmarks that change, all 34 bookmarks were shown a third and two thirds of the way through a book, again with no drawing errors. |
 | **Real phone** | Used day to day on a Pixel 7. Before 1.0.0, it opened ten books by six authors without a crash. Speed and battery use were measured there too. |
 
 The Android and Windows tests used Plexamp 5.0.2.

@@ -15,3 +15,5 @@ Unofficial fan art, inspired by Matt Dinniman's books. With **Match the author**
 ## Animals, treats and bookmarks
 
 ![Cat: Princess Donut. Mouse: Carl. Mouse's treat: a loot box. Bookmark: dynamite. Moth: Samantha](designs/dungeon-crawler-carl-rest.webp)
+
+The dynamite changes as you get further through the book: see [bookmarks that change](designs.md#bookmarks-that-change).
