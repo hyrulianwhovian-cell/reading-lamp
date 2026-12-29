@@ -1,0 +1,7 @@
+// Rooms people kept with version 1.0.0 must stay as they were. old-rooms.json has what was kept and how each book looked then.
+//   node old-rooms.mjs <skin>          check it
+//   node old-rooms.mjs <skin> --make   write old-rooms.json afresh, from the saved numbers in it (only ever with 1.0.0)
+import {boot,skin} from './lib.mjs'; import fs from 'node:fs'; const k=await boot(); const F=new URL('old-rooms.json',import.meta.url); const kept=JSON.parse(fs.readFileSync(F,'utf8')); const V=['paperN','wallTint','glassN','shelfN','markN','catN','mouseN','treatN','mothN','edgeN','metalN','cheeseN','leafN'];
+const read=saved=>{const e=new k.SkinEngine(JSON.stringify(skin(process.argv[2])),1); if(e.error())throw e.error(); e.setVariables(saved); e.layout(402,874,0,0,0,0,1,false,true,false); return kept.books.map((t,i)=>{e.setText({title:'c',artist:'A',album:t}); for(let j=0;j<4;j++){e.setPlayback({track:i+1,artId:i+1,position:1,duration:600,playing:1,queuePosition:1,queueLength:1}); const r=e.frame(1/30,true,0,0); if(r)throw r} return V.map(v=>e.value(v)).join(' ')})};
+const now=read(kept.saved); if(process.argv[3]==='--make'){kept.looks=now; fs.writeFileSync(F,JSON.stringify(kept,null,1)+'\n')}
+const own=read({}); let bad=0; now.forEach((x,i)=>{if(x!==kept.looks[i]){bad++; console.log(kept.books[i],'\n  was',kept.looks[i],'\n  now',x)}}); console.log(now.filter((x,i)=>x!==own[i]).length,'kept rooms, wrong',bad);

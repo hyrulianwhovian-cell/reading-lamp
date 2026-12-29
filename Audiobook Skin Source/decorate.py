@@ -13,9 +13,9 @@ TOP=9007199254740992      # 2 to the 53rd
 # What can be chosen, how many numbers are set aside for it (these and their order can't change once people have kept rooms), and the
 # variable it goes to. 0 is the book's own; the ordinary designs count up from 1, and the themed ones down from the last number, so
 # that there's room for more of either.
-KINDS=[("wallpaper","Wallpaper",64,"paperN"),("colour","Wall colour",24,None),("glass","Lamp",64,"glassN"),("shelf","Shelf",16,"shelfN"),("bookmark","Bookmark",48,"markN"),("cat","Cat",40,"catN"),("mouse","Mouse",40,"mouseN"),("treat","Mouse's treat",32,"treatN"),("moth","Moth",32,"mothN")]
+KINDS=[("wallpaper","Wallpaper",64,"paperN"),("colour","Wall color",24,None),("glass","Lamp",64,"glassN"),("shelf","Shelf",16,"shelfN"),("bookmark","Bookmark",48,"markN"),("cat","Cat",40,"catN"),("mouse","Mouse",40,"mouseN"),("treat","Mouse's treat",32,"treatN"),("moth","Moth",32,"mothN")]
 # The ones that came later, kept in trimN: (these can be added to, at the end only: there's space for two more)
-TRIMS=[("edges","Page edges",24,"edgeN"),("metal","Lamp metal",24,None),("cheese","Cheese",24,"cheeseN"),("leaf","Contents page",24,"leafN"),("tone","Lamp colours",24,None)]
+TRIMS=[("edges","Page edges",24,"edgeN"),("metal","Lamp metal",24,None),("cheese","Cheese",24,"cheeseN"),("leaf","Contents page",24,"leafN"),("tone","Lamp colors",24,None)]
 ORDER=["wallpaper","colour","metal","glass","tone","shelf","bookmark","edges","cat","mouse","treat","cheese","moth","leaf"]      # as they're gone through
 FIRST=len(KINDS); MAIN=KINDS; KINDS=MAIN+TRIMS
 TAGS=2**20      # whose a trimN is: idN, and 64 times one more than the remainder of nameN by 16381
@@ -27,7 +27,7 @@ MORE=38**9; ROWS=8
 SAID=4      # pieces to a row for what's been chosen: every piece of a text costs something at every tick, even while the list is shut
 ODD=37**10              # names from here up are numbers, not letters
 assert ALL*IDS<=TOP//1.05 and 24**(len(TRIMS)+2)*TAGS<TOP
-COLOURS=[("Library green","#3f6a58"),("Night blue","#3f5684"),("Oxblood","#87423f"),("Mulberry","#764565"),("Mustard","#99772f"),("Dove grey","#86827c"),
+COLOURS=[("Library green","#3f6a58"),("Night blue","#3f5684"),("Oxblood","#87423f"),("Mulberry","#764565"),("Mustard","#99772f"),("Dove gray","#86827c"),
  ("Teal","#2f6c70"),("Sky","#5f86a4"),("Forest","#3c5a3c"),("Sage","#7d8e6c"),("Moss","#6b7038"),("Terracotta","#a5583c"),("Rust","#8a4526"),("Coral","#b4685c"),("Rose","#a85f72"),
  ("Plum","#5a3858"),("Lavender","#7c719e"),("Indigo","#3d4078"),("Chocolate","#59402f"),("Caramel","#a67a4a"),("Cream","#b5a689"),("Charcoal","#4a4a4e"),("Slate","#56677a")]
 FILL={"position":"absolute","left":0,"right":0,"top":0,"bottom":0}
@@ -41,7 +41,7 @@ def names(settings,extras_first):
         n=s["label"]; i=int(m[3])
         if m[1]: n=re.sub(r"^[^:]*: ","",n); n=n[0].upper()+n[1:]
         got.setdefault(m[2],{})[i+(extras_first[m[2]] if m[1] else 0)+1]=n
-    got["tone"]={1:"Matched to the room",2:"Its signature colours"}      # of a themed lamp
+    got["tone"]={1:"Matched to the room",2:"Its signature colors"}      # of a themed lamp
     got.setdefault("moth",{1:"Cream"})      # while there's only the one
     for k,_,room,_ in KINDS: assert len(got[k])<room and sorted(got[k])==list(range(1,len(got[k])+1)),k
     return got
