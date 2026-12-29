@@ -71,6 +71,7 @@ out float rehearse;                  // and which of them is being drawn out of 
 out float sheetW, sheetH, sheetX, sheetY;                    // which picture of the wallpaper
 state float grey, spot;              // the cover is black and white; with a spot of colour on it
 state float coverLum;
+state float faded;                  // the cover has no more than a tint all over, like an old photograph
 state color tone;                    // the colour there is most of on it
 state float lot2, lot3, lot4;        // more numbers from the title, 0-996, that the rest is picked by
 state bool ready, arriving;
@@ -349,6 +350,7 @@ OWN_author
         float some = 0.0;
         float much = 0.0;
         float sum = 0.0;
+        float bright = 0.0;
         float3 mean = float3(0.0);
         coverLum = 0.0;
         for (int i = 0; i < 196; i++) {
@@ -358,25 +360,33 @@ OWN_author
             much += chroma > 0.28 ? 1.0 : 0.0;
             mean += c * chroma;
             sum += chroma;
+            bright += max(c.r, max(c.g, c.b));
             coverLum += dot(c, float3(0.3, 0.59, 0.11)) / 196.0;
         }
         grey = 1.0 - smoothstep(0.14, 0.30, some / 196.0);
         spot = smoothstep(0.010, 0.035, much / 196.0);
+        faded = spot < 0.5 && sum < 0.26 * bright ? 1.0 : 0.0;
         mean = mean / max(sum, 0.001);
         tone = skin.rgb(mean.r, mean.g, mean.b);
     }
     if (newArt || newLead || !ready) {
         // The lamp's glass: the cover's three strongest colours, each apart from the ones before, out of 25 places on it;
-        // classic ruby, amber and green without any.
+        // classic ruby, amber and green without any. It's never given a colour the cover hasn't got: what's missing is a pale and a
+        // deep shade of the first, and on a faded cover the first is a soft one too.
         float3 k1 = hsvOf(float4(artAccent).rgb); float3 k2 = float3(0.0); float3 k3 = float3(0.0); float b1 = 9.0; float b2 = -1.0; float b3 = -1.0;
         if (worth(k1) <= 0.12) { b1 = -1.0; k1 = float3(0.0); }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s); if (w > b1) { b1 = w; k1 = s; } }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s) * smoothstep(0.03, 0.16, apart(s.x, k1.x)); if (w > b2) { b2 = w; k2 = s; } }
         for (int i = 0; i < 25; i++) { float3 s = swatch(float(i)); float w = worth(s) * smoothstep(0.03, 0.14, min(apart(s.x, k1.x), apart(s.x, k2.x))); if (w > b3) { b3 = w; k3 = s; } }
-        if (b1 < 0.14) { k1 = float3(0.985, 0.8, 0.8); }
-        if (b2 < 0.07) { k2 = float3(fract(k1.x + 0.09), 0.75, 0.9); }
-        if (b3 < 0.05) { k3 = float3(apart(k1.x, 0.38) > 0.12 ? 0.38 : 0.08, 0.7, 0.65); }
+        bool none = b1 < 0.14 && skin.sat(tone) < 0.05; bool own2 = none || b2 >= 0.07; bool own3 = none || b3 >= 0.05;
+        if (b1 < 0.14 && !none) { k1 = hsvOf(float4(tone).rgb); }
+        else if (b1 < 0.14) { k1 = float3(0.985, 0.8, 0.8); }
+        if (b2 < 0.07) { k2 = float3(own2 ? fract(k1.x + 0.09) : k1.x, 0.75, 0.9); }
+        if (b3 < 0.05) { k3 = float3(own3 ? (apart(k1.x, 0.38) > 0.12 ? 0.38 : 0.08) : k1.x, 0.7, 0.65); }
         float3 g1 = rgbOf(float3(k1.x, clamp(k1.y * 1.25, 0.62, 0.90), 0.86)); float3 g2 = rgbOf(float3(k2.x, clamp(k2.y * 1.25, 0.58, 0.86), 0.93)); float3 g3 = rgbOf(float3(k3.x, clamp(k3.y * 1.25, 0.55, 0.85), 0.66));
+        if (faded > 0.5) { g1 = rgbOf(float3(k1.x, 0.56, 0.80)); }
+        if (!own2) { g2 = rgbOf(float3(k1.x, 0.24, 0.93)); }
+        if (!own3) { g3 = rgbOf(float3(k1.x, 0.62, 0.42)); }
         float3 cr = mix(float3(1.0, 0.90, 0.68), rgbOf(float3(k1.x, 0.22, 1.0)), 0.30); float3 am = mix(float3(0.97, 0.72, 0.36), rgbOf(float3(k2.x, 0.50, 0.95)), 0.45);
         g1 = mix(g1, float3(0.34, 0.35, 0.38), grey * (1.0 - spot)); g2 = mix(g2, float3(0.80, 0.81, 0.83), grey); g3 = mix(g3, float3(0.21, 0.22, 0.25), grey); cr = mix(cr, float3(0.95, 0.94, 0.91), grey); am = mix(am, float3(0.62, 0.63, 0.65), grey);
         pane1 = skin.rgb(g1.r, g1.g, g1.b); pane2 = skin.rgb(g2.r, g2.g, g2.b); pane3 = skin.rgb(g3.r, g3.g, g3.b); paneC = skin.rgb(cr.r, cr.g, cr.b); paneA = skin.rgb(am.r, am.g, am.b);
