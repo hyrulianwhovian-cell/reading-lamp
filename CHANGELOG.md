@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- Rate the chapter you're on from the Contents page: tap a star, or slide along them. Half stars and hearts work too.
+
 ## 1.1.1
 
 - US spelling throughout.

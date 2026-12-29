@@ -79,6 +79,9 @@ state float faded;                  // the cover has no more than a tint all ove
 state color tone;                    // the colour there is most of on it
 state float lot2, lot3, lot4;        // more numbers from the title, 0-996, that the rest is picked by
 state bool ready, arriving;
+state bool sliding;                  // a finger's on the stars
+state float slid, slidStep, slidHold, slidOn;      // the rating it has slid to, the steps counted so far, and how long to show that while the player catches up, and the chapter it's for
+out float starsNow;                  // the playing chapter's rating, as it's shown
 state float lampTier;                // how big a lamp there is room for
 state float who;                     // whose book it is, where that author has designs of their own: a place in AUTHORS, 0 for anybody else
 state float albumWas, artistWas, coverWas, leadWas, petsWas, queueWas, placeWas;      // what was playing a moment ago (see main)
@@ -273,6 +276,15 @@ OWN_author
     light = skin.ease(want, 5.0) * catching;
     out01 = skin.ease(lampOff > 0.5 ? 1.0 : 0.0, 5.0);
 
+    // Sliding along the stars. They go with the finger, and stay where it left them until the player has the rating too.
+    bool turnedTo = slidOn != track.title.hash() + float(queuePosition); slidOn = track.title.hash() + float(queuePosition);
+    if (turnedTo) { slidHold = 0.0; sliding = false; }
+    if (dialTouch > 0.5) {
+        float steps = dialTurn < 0.0 ? ceil(dialTurn) : floor(dialTurn);
+        if (!sliding) { sliding = true; slidStep = turnedTo ? steps : 0.0; slid = slidHold > 0.0 ? slid : max(float(rating), 0.0); slidHold = 0.0; }
+        if (steps != slidStep) { slid = clamp(slid + (steps - slidStep) * (ratingStyle == 2 ? 1.0 : 2.0), 0.0, 10.0); slidStep = steps; slidHold = 1.5; }
+    } else { sliding = false; slidHold = slid == max(float(rating), 0.0) ? 0.0 : max(slidHold - realDt, 0.0); }
+    starsNow = slidHold > 0.0 ? slid : float(rating);
     // Movement. The lamp swings on its cord when its chain is pulled or a book lands; a new book drops onto the shelf.
     float h = min(realDt, 0.033);
     swingV += (-30.0 * swing - 1.9 * swingV) * h;
@@ -613,7 +625,7 @@ root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
       key("close","Close",icon("chevron-down",20,"=quiet"),when="!tv"),{"type":"box","style":{"flex":1}},key("menu","Player menu",icon("more",22),when="=!(tv && queueAt > 0)")]}]}]}
 # Its rating, at the end of the line. One that's gone by (or is playing) without a rating shows empty stars, as a reminder; those to come show none.
 stars=[{"type":"shader","shader":"stars","when":w,"style":{"flexShrink":0,"width":wide,"height":12,**at},
-        "uniforms":{"rating":"=item.current ? float(rating) : float(item.rating)","love":love,"lit":"=starLit","line":"=skin.alpha(starLit, item.rel > 0 && item.rating < 0 ? 0.0 : (item.current ? float(rating) : float(item.rating)) < 0.0 ? 0.85 : 0.4)"}}
+        "uniforms":{"rating":"=item.current ? starsNow : float(item.rating)","love":love,"lit":"=starLit","line":"=skin.alpha(starLit, item.rel > 0 && item.rating < 0 ? 0.0 : (item.current ? starsNow : float(item.rating)) < 0.0 ? 0.85 : 0.4)"}}
        for w,wide,love,at in (("=ratingStyle > 0 && (queueAt > 0 || width >= 600.0)",64,0,{"marginTop":8}),("=ratingStyle == 0",14,1,{"marginTop":8}),
          # on a phone they go under the time, to leave the names their room
          ("=ratingStyle > 0 && queueAt == 0 && width < 600.0",56,0,{"position":"absolute","right":0,"top":23,"height":11}))]
@@ -634,6 +646,15 @@ row={"type":"button","action":"play","style":{"minHeight":48,"justifyContent":"c
     *stars]},
   {"type":"text","when":"=!item.sameAlbum","text":"{item.album}, {item.artist}","size":14,"lineHeight":20,"lines":1,"color":"=printQuiet","style":{"marginTop":-4,"marginBottom":6}},
   {"type":"text","when":"=listenTogether > 0","text":"[Added by {item.addedBy}]","size":14,"lineHeight":20,"lines":1,"color":"=printQuiet","style":{"marginTop":-4,"marginBottom":6}}]}
+# The playing chapter's own stars, large enough for a finger: tap one, or slide along them, which is how halves are given too.
+big={"rating":"=starsNow","lit":"=starLit","line":"=skin.alpha(starLit, starsNow < 0.5 ? 0.85 : 0.4)"}
+rate={"type":"box","when":"=!tv && queueLength > 0","style":{"flexDirection":"row","alignItems":"center","justifyContent":"space-between","gap":16,"minHeight":44,"marginBottom":4},"children":[
+  *[{"type":"text","text":"Your rating","when":w,"font":f,"fallback":"serif","size":s,"lineHeight":24,"color":"=printQuiet"} for w,f,s in (("=leafN != 2.0 && leafN != 7.0","serif",18),("=leafN == 2.0","typewriter",14),("=leafN == 7.0","italic",18))],
+  *[{"type":"dial","when":w,"motion":"horizontal","targets":"rate","detent":[step],"haptic":"tick","label":"Rating","style":{"width":150,"height":44,"flexDirection":"row"},"children":[
+    {"type":"shader","shader":"stars","uniforms":{**big,"love":0},"style":{"position":"absolute","left":0,"top":9,"width":150,"height":26}},
+    *[{"type":"button","action":f"rate:{2*i}","haptic":"tap","label":f"Rate {i} of 5","style":{"width":30,"height":44},"children":[]} for i in range(1,6)]]} for w,step in (("=ratingStyle == 1",30),("=ratingStyle == 2",15))],      # (the step counts only as a list, and as a plain number, not a sum)
+  {"type":"button","when":"=ratingStyle == 0","action":"rate","haptic":"tap","label":"Love this chapter","style":{"width":44,"height":44,"alignItems":"center","justifyContent":"center"},"children":[
+    {"type":"shader","shader":"stars","uniforms":{**big,"love":1},"style":{"width":26,"height":26}}]}]}
 below={"type":"box","fill":"=paper","style":{"paddingHorizontal":36,"paddingTop":36,"paddingBottom":56},"styleBeside":{"flex":1,"paddingTop":36,"paddingBottom":30},"children":[
   {"type":"box","fill":"=paper","bleed":True,"style":FILL},
   *designs("leaf","leafN",1,8,{"dark":"=out01","beside":"=float(queueAt)","grey":"=grey","accent":"=accE","gilt":"=gilt","cloth":"=board"},radius=SOFT,style=FILL),
@@ -652,6 +673,7 @@ below={"type":"box","fill":"=paper","style":{"paddingHorizontal":36,"paddingTop"
         {"type":"text","text":"CONTENTS","size":12,"weight":"600","lineHeight":16,"tracking":1.5,"color":"=mark4","style":{"flex":1}},
         {"type":"text","text":"READ","when":"=ratingStyle > 0","size":12,"weight":"600","lineHeight":16,"tracking":1.5,"color":"=mark4"}]},
       {"type":"box","fill":"=mark4","style":{"height":1.5,"marginHorizontal":-12}},{"type":"box","fill":"=mark4","style":{"height":0.75,"marginTop":2,"marginHorizontal":-12}}]},
+    rate,
     {"type":"text","when":"=listenTogether > 0","text":"{party}[ · {partyStatus}]","size":14,"lineHeight":20,"lines":1,"color":"=printQuiet","style":{"marginBottom":12}},
     {"type":"box","scrolls":True,"follow":"current","followAlign":"center","styleBeside":{"flex":1},"style":{},"children":[
       {"type":"repeat","of":"queue","from":"=listenTogether > 0 ? 1.0 : (queueAt > 0 ? -60.0 : -8.0)","pool":False,"item":row},
