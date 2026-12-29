@@ -70,3 +70,5 @@ These are weighed against each other, so they needn't add up to 100. Each thing 
 | **Rest after ten minutes paused** | On | Stops the same movement once a book has been paused for ten minutes. |
 | **Dust in the light** | On | Shows the dust drifting under the lamp. |
 | **Swings, hops and page turns** | On | The lamp swings, new books drop onto the shelf, and pages turn. |
+
+For measurements, see [Testing and battery use](testing.md).
