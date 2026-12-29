@@ -10,7 +10,7 @@ Many settings offer **Everything** or **Only the ones I choose**. The second ope
 
 | Setting | Starts as | What it does |
 |---|---|---|
-| **Wall color** | From the cover | Takes the wall's color from the book cover, or uses one color for every book: library green, night blue, oxblood, mulberry, mustard or dove gray. |
+| **Wall color** | From the cover | Takes the wall's color from the book cover, or uses one color for every book: library green, night blue, oxblood, mulberry, mustard or dove gray. [See them all](designs.md#wall-colors); Decorate has 17 more, for one book at a time. |
 | **Wallpaper** | Everything | Which of the 24 wallpapers books can pick. |
 | **Shelf** | Everything | Which of the 8 shelves they can pick. |
 | **Lamp metal** | Everything | Which of the 12 metals they can pick. |

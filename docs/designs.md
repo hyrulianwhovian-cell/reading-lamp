@@ -4,13 +4,27 @@
 
 Everything that can turn up in a room. To choose which ones do, see [Settings](settings.md). To pick them for one book, see [Decorate](decorate.md).
 
-The colors come from each book's cover, so yours will look different. These are all drawn for the same green and red book.
+The colors come from each book's cover, so yours will look different. Apart from the four example covers just below, these are all drawn for the same green and red book.
 
 **Themed packs:** [The Cosmere](designs-cosmere.md) · [Classics](designs-classics.md) · [Dungeon Crawler Carl](designs-dungeon-crawler-carl.md)
 
 ## Wall colors
 
-![Wall colors: From the cover; Library green; Night blue; Oxblood; Mulberry; Mustard; Dove gray](designs/wall-colors.webp)
+### From the cover
+
+Unless you choose otherwise, each book's wall takes its color from its own cover, so there's no fixed list.
+
+![Four made-up books, each on the wall its cover gives. A teal cover gives a soft green-teal wall; a red cover, a brick red wall; a neon pink cover, a muted rose wall; a black-and-white cover, a warm gray wall](designs/wall-colors-from-cover.webp)
+
+- The wall starts from the cover's main color. If that's nearly gray, it uses the cover's overall color instead.
+- Bright colors are softened, so a neon cover doesn't give a neon wall, and every wall is warmed a little, as if by the lamp.
+- Black-and-white covers get a warm gray wall, lighter or darker to match the cover.
+
+### Fixed colors
+
+Prefer to choose? [Decorate](decorate.md) has these 23 colors, for one book at a time. The first six are also in [Settings](settings.md), to use one for every book. A color chosen in Decorate wins for that book.
+
+![Wall colors: Library green; Night blue; Oxblood; Mulberry; Mustard; Dove gray; Teal; Sky; Forest; Sage; Moss; Terracotta; Rust; Coral; Rose; Plum; Lavender; Indigo; Chocolate; Caramel; Cream; Charcoal; Slate](designs/wall-colors.webp)
 
 ## Wallpapers
 
