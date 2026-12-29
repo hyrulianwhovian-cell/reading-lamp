@@ -1,6 +1,6 @@
 // The book behind its cover, seen a little from above and the right: two boards, the pages set in between them, and a
-// bookmark that stands where the listener is. The cover's own rectangle starts at (0, 84) and is 84 short of the
-// node's width. Going back a point into the room is 0.80 to the right and 0.36 up, for the shelf too (room.sksl).
+// bookmark that stands where the listener is. The cover's own rectangle starts at (12, 84) and is 84 short of the
+// node's right. Going back a point into the room is 0.80 to the right and 0.36 up, for the shelf too (room.sksl).
 uniform float2 resolution;
 uniform float pixelRatio;
 uniform float depth;
@@ -60,7 +60,7 @@ float3 leaves(float s, float z, float facing) {
 }
 
 half4 main(float2 p) {
-  float2 size = resolution - float2(84.0, 84.0); float2 q = p - float2(0.0, 84.0); float D = max(depth, 5.0);
+  float2 size = resolution - float2(96.0, 84.0); float2 q = p - float2(12.0, 84.0); float D = max(depth, 5.0);
   float bt = clamp(1.6 + D * 0.03, 1.8, 3.2);        // a board's thickness
   float sq = 2.6;                                     // how far the boards stand out past the pages
   float room = 0.16 + 0.84 * light; float4 o = float4(0.0); float3 cloth = board.rgb * 0.86 + 0.03;
@@ -84,6 +84,13 @@ half4 main(float2 p) {
     float3 c = leaves(x, z, 0.94); c *= t < through ? 0.90 : 1.0; c *= 0.55 + 0.45 * smoothstep(0.0, 4.0, z - bt); c *= 0.74 + 0.26 * smoothstep(0.0, 5.0, D - bt - z); c *= 0.80 + 0.20 * smoothstep(0.0, 22.0, x);
     if (x < 7.0) { c = mix(ribbon.rgb * 0.75, float3(0.90, 0.85, 0.74), step(0.5, fract(z * 0.28))) * (0.60 + 0.40 * sin(clamp((x - 3.0) / 4.0, 0.0, 1.0) * 3.14159)); }
     o = mix(o, float4(c, 1.0), cov(head));
+  }
+  // The spine, rounded: its top, from board to board, and as much of its face as comes round past the front one.
+  float B = 0.30 * D; z = -q.y / 0.36; x = q.x - z * V.x; t = clamp(z / D, 0.0, 1.0); float bow = 2.0 * B * sqrt(t * (1.0 - t)); float capd = max(max(-z, z - D) * 0.36, max((-bow - x) * 0.75, x - 3.2));
+  if (capd < 1.0) { o = mix(o, float4(cloth * (0.62 + 0.55 * smoothstep(3.2, 0.6, x)) * (0.72 + 0.28 * smoothstep(D, 0.0, z)) + 0.02, 1.0), cov(capd)); }
+  if (q.x < 1.0) {
+    float s = (2.0 * B - sqrt(max(4.0 * B * B + 3.2 * D * min(q.x, 0.0), 0.0))) / (1.6 * D); float past = -B * B / (0.8 * D) - q.x; z = D * s * s;
+    o = mix(o, float4(cloth * (0.92 - 1.15 * s) * (0.72 + 0.28 * exp(-max(q.y, 0.0) / 90.0)), 1.0), cov(max(past, max(-q.y - 0.36 * z, q.y + 0.36 * z - size.y))));
   }
   // The bookmark, and the dent it makes in the pages.
   float at = mix(bt + 1.5, D - bt - 1.0, clamp(through, 0.0, 1.0)); float2 u = q - float2(size.x * 0.80, sq) - at * V; u.y = -u.y; u /= 1.25 + 0.55 * smoothstep(150.0, 240.0, size.x); float tall = 34.0 + flutter * 0.45;
