@@ -2,13 +2,13 @@
 
   python build.py             rebuild the skin
   python build.py --package   and pack it into Reading Lamp.plexampskin
-  python build.py --package --test   the same for Reading Lamp Test, for trying things out
+  python build.py --package --beta   the same as Reading Lamp-beta, which installs beside the public one
 """
 import json,os,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
-TEST="--test" in sys.argv      # the skin with what's being tried out in it, in a folder of its own (see decorate.py)
-NAME="Reading Lamp Test" if TEST else "Reading Lamp"
-OUT=os.path.join(os.path.dirname(HERE),"Reading Lamp Test" if TEST else "Audiobook Skin")
+BETA="--beta" in sys.argv      # unreleased work, under a name and in a folder of its own, so it sits beside the public skin
+NAME="Reading Lamp-beta" if BETA else "Reading Lamp"
+OUT=os.path.join(os.path.dirname(HERE),"Reading Lamp-beta" if BETA else "Audiobook Skin")
 
 def save(path,data):
     """Whole or not at all: Plexamp reads the folder within a second, and OneDrive may hold a file for a moment."""
@@ -805,7 +805,7 @@ for key,n in mixes.items():
     bits=" + ".join(f"{key}_{i} * {2**i}.0" for i in range(n)); assert program.count("MASK_"+key)==1; program=program.replace("MASK_"+key,f"(mix_{key} > 0.5 ? {bits} : 0.0)")
 TILES={0:(64, 54, 550, 574), 1:(128, 156, 650, 258), 2:(168, 150, 310, 258), 3:(58, 62, 430, 562), 4:(58, 82, 310, 562), 5:(152, 184, 2, 258), 6:(72, 72, 2, 928), 7:(96, 140, 586, 976), 8:(64, 64, 150, 928), 9:(120, 120, 406, 732), 10:(104, 120, 650, 732), 11:(88, 112, 406, 976), 12:(120, 120, 214, 2010), 13:(128, 120, 2, 2254), 14:(160, 120, 262, 2254), 15:(120, 120, 2, 2742), 16:(40, 60, 818, 2850), 17:(40, 60, 394, 2986), 18:(60, 60, 478, 2986), 19:(40, 52, 818, 2742), 20:(112, 120, 246, 2742), 21:(120, 120, 474, 2742), 22:(72, 60, 246, 2986), 23:(160, 120, 2, 2498), 24:(96, 120, 2, 1262), 25:(200, 150, 2, 3230), 26:(104, 120, 426, 1262), 29:(128, 120, 638, 1262), 30:(120, 120, 2, 1766), 31:(104, 120, 246, 1766), 32:(112, 120, 458, 1766), 33:(104, 120, 686, 1766), 34:(60, 60, 264, 1638), 35:(104, 120, 2, 2010), 36:(104, 120, 458, 2010), 37:(112, 120, 670, 2010), 38:(128, 120, 326, 2498), 39:(120, 120, 2, 2986), 40:(128, 120, 586, 2498), 41:(160, 120, 586, 2254), 42:(48, 96, 718, 2742), 43:(200, 150, 406, 3230)}      # the wallpapers in room.webp: how big in points, and where in pixels
 program=program.replace("SHEET","\n    ".join(f"{'else ' if i else ''}if (paperN < {n}.5) {{ {' '.join(f'{k} = {x:.1f};' for k,x in zip(('sheetW','sheetH','sheetX','sheetY'),v))} }}" for i,(n,v) in enumerate(sorted(TILES.items()))))
-if TEST:
+if BETA:
     import shutil; os.makedirs(os.path.join(OUT,"pictures"),exist_ok=True); shutil.copyfile(os.path.join(os.path.dirname(HERE),"Audiobook Skin","pictures","room.webp"),os.path.join(OUT,"pictures","room.webp"))
 from decorate import decorate
 program=decorate(program,root,parts,settings,mixes)      # a room of the listener's own for a book
