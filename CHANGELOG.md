@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.0
+
+- Eleven bookmarks change as the book goes on: the candle burns down, the leaf turns, the fern uncurls, and more.
+- The book has a spine. From above and at its left edge, there was nothing between its covers.
+
 ## 1.1.1
 
 - US spelling throughout.

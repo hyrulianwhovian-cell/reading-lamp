@@ -17,6 +17,7 @@ Your book stands on a shelf under a stained-glass lamp, with its whole cover sho
 
 1. Download the `.plexampskin` file from the [skins site](https://caldera.homes/music/skins/s/reading-lamp) or the [latest release](https://github.com/hyrulianwhovian-cell/reading-lamp/releases/latest).
 2. In Plexamp, open the menu, then **Skin…**, then **…**, then **Open Skin…**, and choose the file.
+3. If you're updating, close Plexamp completely and open it again. Until then it may go on showing the old version.
 
 ## Guide
 

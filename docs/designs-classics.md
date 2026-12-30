@@ -15,3 +15,5 @@ Designs from classic books. With **Match the author** on, a book by one of these
 ## Animals, treats and bookmarks
 
 ![Cat: the Cheshire Cat (Alice in Wonderland); the black cat (Poe); the Count (Dracula); the Cowardly Lion (The Wizard of Oz). Mouse: the detective (Sherlock Holmes); a musketeer (Dumas); a Greek in a crested helmet (Homer); a diver (Twenty Thousand Leagues); Don Quixote; the Invisible Man (H. G. Wells); something with tentacles (Lovecraft). Mouse's treat: Drink Me (Alice in Wonderland); a doubloon (Treasure Island); champagne (The Great Gatsby); a pumpkin (Sleepy Hollow). Bookmark: timshel (East of Eden); a harpoon (Moby-Dick); a flying carpet (The Arabian Nights); a magnifying glass (Sherlock Holmes); a raven's quill (Poe); a tentacle (Lovecraft). Moth: the Gold-Bug (Poe); a bat (Dracula); a fairy (Peter Pan); a bread-and-butterfly (Alice in Wonderland); a bee from Sussex (Sherlock Holmes)](designs/classics-rest.webp)
+
+The tentacle changes as you get further through the book: see [bookmarks that change](designs.md#bookmarks-that-change).

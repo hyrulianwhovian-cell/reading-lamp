@@ -498,7 +498,7 @@ parts={
      *designs("treat","treatN",0,16,{"fur":"=mouseN","cheese":"=cheeseN","book":"=accE","light":"=light","t":"=petTime"},when=" && (mouseOut > 0.01 || rehearse == 2.0)",style=FILL)]},
    {"type":"box","waitFor":"art","translateY":"=hopY","style":FILL,"children":[
     soft("#000000",27,4,"=0.25 + 0.3 * light",{"left":-7,"right":-22,"top":10,"bottom":22}),
-    {"type":"shader","shader":"pages","radius":SOFT,"density":3,"style":{"position":"absolute","left":0,"right":-84,"top":-84,"bottom":0},
+    {"type":"shader","shader":"pages","radius":SOFT,"density":3,"style":{"position":"absolute","left":-12,"right":-84,"top":-84,"bottom":0},
      "uniforms":{"flutter":"=motion > 0.5 ? flut * 12.0 * abs(sin(realTime * 9.0)) : 0.0","through":"=floor(through * 300.0) / 300.0","board":"=board","ribbon":"=accE","gilt":"=gilt","edges":"=edgeN","depth":"=depth","light":"=light"}},
     *designs("mark","markN",0,34,{"flutter":"=motion > 0.5 ? flut * 12.0 * abs(sin(realTime * 9.0)) : 0.0","through":"=floor(through * 300.0) / 300.0","board":"=board","ribbon":"=accE","gilt":"=gilt","depth":"=depth","light":"=light"},radius=SOFT,density=3,style={"position":"absolute","left":0,"right":-84,"top":-84,"height":90}),
     {"type":"box","fill":"=skin.mixc(accE, #2a2420, 0.65)","radius":1.5,"style":FILL},
