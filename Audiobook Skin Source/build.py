@@ -540,14 +540,14 @@ parts={
     listkey("flip:listHidden","Hide contents","=queueAt > 0","=accent"),
     listkey("flip:listHidden","Show contents","=queueAt == 0 && beside && listHidden > 0.5 && width >= 640.0 && height >= 400.0"),
     listkey("queue","Show contents","=queueAt == 0 && !(beside && listHidden > 0.5 && width >= 640.0 && height >= 400.0)")]},
- "outputs":{"type":"box","style":{"flexDirection":"row","alignItems":"center","gap":4},"children":[
-    {"type":"box","when":"=!tv && !compactish && volumeControl < 2 && (width > 860.0 || width < height * 0.95)","style":{"flexDirection":"row","alignItems":"center","gap":8,"marginRight":8},"children":[
+ "outputs":{"type":"box","style":{"flexDirection":"row","alignItems":"center","gap":2},"children":[
+    {"type":"box","when":"=!tv && !compactish && volumeControl < 2 && (width < height * 0.95 || rowW > (mesh ? 936.0 : 844.0))","style":{"flexDirection":"row","alignItems":"center","gap":8,"marginRight":8},"children":[
       {"type":"icon","icon":"volume-low","color":"=quiet","style":{"width":16,"height":16}},
       {"type":"volume","color":"=quiet","track":"=skin.alpha(ink, 0.2)","style":{"width":88,"height":28}}]},
     key("speakers","Speakers",icon("big-speaker",18,"=quiet"),when="=mesh && !tv"),
     key("cast","Play on another device",icon("chromecast",20,"=casting ? accent : quiet"),when="!tv")]},
 }
-program=program.replace("out bool twoNames, manyParts;","out bool twoNames, manyParts, compactish;").replace("    manyParts = ","    compactish = min(width, height) < 500.0;\n    manyParts = ")
+program=program.replace("out bool twoNames, manyParts;","out bool twoNames, manyParts, compactish; out float rowW;      // how wide the player is, held sideways").replace("    manyParts = ","    compactish = min(width, height) < 500.0; rowW = sideX + sideW - stageX;\n    manyParts = ")
 root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
   {"type":"shader","shader":"room","radius":SOFT,"bleed":True,"density":2,"style":FILL,"images":{"room":"pictures/room.webp"},"uniforms":{"wall":"=wallE","accent":"=accE",**{k:"="+k for k in ("sheetW","sheetH","sheetX","sheetY")},"paper":"=paperN","shelf":"=shelfN","front":"=front","gilt":"=gilt","grey":"=wallpaint > 0.5 ? 0.0 : grey","bookL":"=bookX","bookR":"=bookX + bookW","bookD":"=depth","back":"=shelfBack","air":"=max(-hopY, 0.0)","light":"=light","lampCx":"=lampX + lampW * 0.5 - sin(swing) * 230.0","lean":"=swing","wallCx":"=lampX + lampW * 0.5","lampCy":"=lampY + lampH * 0.92","lampHalf":"=lampW * 0.42","shelfTop":"=shelfY"}},
   {"type":"box","safe":"both","style":{"flex":1},"children":[
@@ -597,7 +597,7 @@ root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
         *designs("moth","mothN",0,20,{"flap":"=perch > 0.98 ? 0.68 + 0.24 * sin(mothT * 2.2) : 0.5 + 0.5 * sin(mothT * 34.0)","beat":"=perch > 0.98 ? 0.0 : mothT","light":"=light"}," && critters > 0.5 && out01 < 0.99",
           opacity="=1.0 - out01",rotate="=perch > 0.98 ? -0.06 : 0.05 * sin(mothT * 2.3)",translateX="=mothX - sin(swing) * 210.0",translateY="=mothY",style={"position":"absolute","left":"50%","marginLeft":-15,"top":93,"width":30,"height":30},landscape={"style":{"top":65}})
         ]},
-      {"type":"box","when":"landscape","style":{"flex":1,"minWidth":0,"justifyContent":"center","paddingRight":56,"paddingTop":44},"children":[{"use":"names"}]}]},
+      {"type":"box","as":"side","when":"landscape","style":{"flex":1,"minWidth":0,"justifyContent":"center","paddingRight":56,"paddingTop":44},"children":[{"use":"names"}]}]},
     {"type":"box","as":"shelf","style":{"height":25}},
     {"type":"box","style":{"paddingHorizontal":28,"paddingTop":20,"paddingBottom":4},"landscape":{"style":{"paddingTop":4,"paddingBottom":8,"paddingHorizontal":40}},"children":[
       {"type":"box","when":"portrait","style":{"width":"100%","maxWidth":520,"alignSelf":"center"},"children":[
@@ -606,9 +606,12 @@ root={"type":"box","style":{"flex":1},"fill":"#120d0a","children":[
       {"type":"box","when":"landscape","style":{"width":"100%"},"children":[
         {"use":"position"},
         {"type":"box","style":{"flexDirection":"row","alignItems":"center"},"children":[
-          {"type":"box","style":{"flex":1,"minWidth":0,"alignItems":"flex-start"},"children":[{"use":"contentsKey"}]},
-          {"use":"keys","style":{"width":332}},
-          {"type":"box","style":{"flex":1,"alignItems":"flex-end"},"children":[{"use":"outputs"}]}]}]}]},
+          # as much either side, so the keys are in the middle; where it's narrow, they move over and close up rather than meet what's on the right
+          {"type":"box","style":{"flex":1,"minWidth":44,"alignItems":"flex-start"},"children":[{"use":"contentsKey"}]},
+          {"type":"box","when":"=!tv && rowW >= 684.0","style":{"width":92}},
+          {"use":"keys","style":{"width":332,"flexShrink":1}},
+          {"type":"box","when":"tv","style":{"flex":1,"minWidth":44}},
+          {"type":"box","when":"!tv","style":{"flex":1,"minWidth":136,"alignItems":"flex-end"},"children":[{"use":"outputs"}]}]}]}]},
     {"type":"box","style":{"position":"absolute","left":8,"right":8,"top":0,"height":44,"flexDirection":"row","justifyContent":"space-between"},"safe":"top","children":[
       key("close","Close",icon("chevron-down",20,"=quiet"),when="!tv"),{"type":"box","style":{"flex":1}},key("menu","Player menu",icon("more",22),when="=!(tv && queueAt > 0)")]}]}]}
 # Its rating, at the end of the line. One that's gone by (or is playing) without a rating shows empty stars, as a reminder; those to come show none.

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.1
+
+- The Decorate, speakers and volume controls no longer overlap the next chapter button when space is tight, such as with the contents open beside the player. The volume slider hides when it won't fit.
+
 ## 1.2.0
 
 - Eleven bookmarks change as the book goes on: the candle burns down, the leaf turns, the fern uncurls, and more.
