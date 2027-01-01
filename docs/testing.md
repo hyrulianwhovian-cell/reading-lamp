@@ -6,9 +6,9 @@
 
 | Where | What's tested |
 |---|---|
-| **Automatic checks** | 22 checks run on a PC before each release, using the skins site's own engine. They cover every setting, choosing and keeping rooms, turning the screen, and layouts at different sizes. See [checks](../checks/README.md). |
+| **Automatic checks** | 23 checks run on a PC before each release, using the skins site's own engine. They cover every setting, choosing and keeping rooms, turning the screen, and layouts at different sizes. See [checks](../checks/README.md). |
 | **Windows** | Used day to day in Plexamp for Windows. |
-| **Android emulator** | Used to catch problems that only happen on Android. For 1.1.0, that meant going through nearly every design in Decorate, all eight contents pages, turning the screen, and restarting Plexamp, with no drawing errors. For 1.2.0, that meant all 34 bookmarks and all 12 page edges, several bookmarks again two thirds of the way through a book, turning the screen, and updating from 1.1.1 with a kept room, again with no drawing errors. For 1.2.1, which only moves buttons, that meant the player upright, sideways and on a much smaller screen. |
+| **Android emulator** | Used to catch problems that only happen on Android. For 1.1.0, that meant going through nearly every design in Decorate, all eight contents pages, turning the screen, and restarting Plexamp, with no drawing errors. For 1.2.0, that meant all 34 bookmarks and all 12 page edges, several bookmarks again two thirds of the way through a book, turning the screen, and updating from 1.1.1 with a kept room, again with no drawing errors. For 1.2.1, which only moves buttons, that meant the player upright, sideways and on a much smaller screen. For 1.2.2, it meant tapping and swiping over the covered page bar in Decorate and the Rooms list, which moved the place in 1.2.1 and no longer does. |
 | **Real phone** | Used day to day on a Pixel 7. Before 1.0.0, it opened ten books by six authors without a crash. Speed and battery use were measured there too. |
 
 The Android and Windows tests used Plexamp 5.0.2.

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.2.2
+
+- Fixed: using Decorate could move your place in the book.
+
 ## 1.2.1
 
 - The Decorate, speakers and volume controls no longer overlap the next chapter button when space is tight, such as with the contents open beside the player. The volume slider hides when it won't fit.
