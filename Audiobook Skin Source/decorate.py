@@ -334,4 +334,14 @@ out string kindName, designName, priText;
     bottom=next(n for n in root["children"][1]["children"] if n["type"]=="box" and "paddingHorizontal" in n.get("style",{})); bottom["children"].append(panel)
     deco=tap("decoKey","Decorate this book's room",[icon("magic",18),commit([f"name{i}" for i in range(N)],"view < 0.5 ? commitName : -1.0","Decorate this book's room")],when="=!tv && canDeco > 0.5")
     parts["outputs"]["children"].insert(1,deco)
+    # Plexamp gives a touch to the page bar or the volume before whatever's drawn over them, so while they're covered they aren't there.
+    # (The book's pages are drawn by something else, and stay.)
+    def clear(n):
+        if isinstance(n,list): [clear(c) for c in n]
+        elif isinstance(n,dict):
+            if n.get("type") in ("seek","volume"):
+                assert "when" not in n; kind={**n}; size=n["style"]; n.clear()
+                n.update({"type":"box","style":size,"children":[{**kind,"when":"=view < 0.5","style":FILL}]})
+            else: [clear(c) for c in n.values()]
+    clear(parts); clear(root)
     return program
